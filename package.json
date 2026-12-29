@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --base=./",
+    "deploy": "npm run build && git init -q -b gh-pages dist && git -C dist add -A && git -C dist commit -q --allow-empty -m deploy && git -C dist push -f https://github.com/ylnyorulmaz/anadol-drive.git HEAD:gh-pages",
     "preview": "vite preview"
   },
   "dependencies": {

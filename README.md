@@ -6,6 +6,7 @@ Tarayıcıda klasik araba sürüşü: Vite + TypeScript + Three.js + Rapier.
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # dist/
+npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
 ```
 
 | Tuş | İşlev |
