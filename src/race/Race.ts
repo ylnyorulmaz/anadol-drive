@@ -3,6 +3,7 @@ import type { Car } from '../vehicle/Car';
 import { PHYSICS_DT, type DriveInput } from '../vehicle/CarPhysics';
 import type { Track } from '../world/track';
 import { AiDriver, type TrackState } from './AiDriver';
+import { WrongWay } from './wrongWay';
 
 export const RACE = {
   laps: 2,
@@ -40,6 +41,7 @@ export class Race {
   readonly player: Racer;
   /** Bitişten sonra oyuncunun arabasını sakince sürer, sonuç ekranı arkasında araba başıboş kalmaz */
   private cooldown: AiDriver | null = null;
+  private wrong = new WrongWay();
 
   constructor(
     private track: Track, lineDistance: number, private ramps: { s: number; offset: number }[],
@@ -118,6 +120,13 @@ export class Race {
         }
       }
     }
+    const { car, at } = this.player;
+    if (this.state === 'running') this.wrong.update(car.physics, this.track.at(at.index), at.dist, PHYSICS_DT);
+  }
+
+  /** Oyuncu yarışta ters yöne mi gidiyor */
+  get wrongWay() {
+    return this.state === 'running' && this.wrong.active;
   }
 
   /** 1'den başlar; start çizgisinden önce 0 */

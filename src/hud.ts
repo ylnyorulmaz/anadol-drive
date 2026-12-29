@@ -96,6 +96,7 @@ export class Hud {
     const gears = car.drivetrain, limit = car.cfg.engine.limit;
     text(this.speedEl, String(Math.round(Math.abs(car.speed) * 3.6)));
     text(this.gearEl, gears.gear < 0 ? 'R' : String(gears.gear));
+    text($('#brake'), gears.gear < 0 ? 'Geri' : 'Fren'); // aynı tuş dururken geri vitese geçirir
     text(this.gearbox, gears.mode === 'auto' ? 'Otomatik' : 'Manuel');
     this.needle.style.strokeDasharray = `${Math.min(100, (gears.rpm / (limit * 1.05)) * 100)} 200`;
     this.gauge.classList.toggle('shift', gears.mode === 'manual' && gears.rpm > limit * 0.92 && gears.gear < gears.topGear);
@@ -105,6 +106,7 @@ export class Hud {
   updateRace(race: Race | null) {
     const waiting = race?.state === 'countdown', justStarted = race?.state === 'running' && race.time < 1;
     text(this.countEl, waiting ? String(Math.ceil(-race.time)) : justStarted ? 'Bas gaza!' : '');
+    $('#wrong').hidden = !race?.wrongWay;
     if (!race) return;
 
     const order = race.standings(), me = race.player;

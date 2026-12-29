@@ -49,6 +49,14 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #race dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 52px; }
 #count { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 96px; font-weight: 700; line-height: 1; text-shadow: 0 2px 18px rgb(42 29 23 / .6); pointer-events: none; }
 
+#wrong {
+  position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  padding: 12px 24px 12px 18px; border-radius: 12px; background: #b3261a; white-space: nowrap; pointer-events: none;
+}
+#wrong svg { width: 44px; flex: none; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#wrong b { display: block; font-size: 32px; line-height: 1.1; }
+#wrong span { font-size: 16px; }
+
 /* Menü ekranları */
 #screens { position: fixed; inset: 0; display: flex; align-items: center; padding: 24px clamp(24px, 6vw, 96px); box-sizing: border-box; pointer-events: none; }
 #screens.paused { background: rgb(42 29 23 / .45); }
