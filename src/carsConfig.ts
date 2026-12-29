@@ -299,5 +299,60 @@ const palioCup: CarConfig = {
   },
 };
 
-/** Sıra, ekrandaki düğmelerin ve 1 / 2 / 3 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
-export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup];
+/**
+ * Doğan'ın atası: aynı şasi, daha az güç, dar lastik, 4 vites. Gerçek veriler:
+ * 65 hp, 102 Nm, 965 kg, 150 km/h, 4,26 x 1,65 x 1,38 m (arabalar.com.tr, Murat 131 1.3);
+ * 155 SR 13 lastik, dönüş çapı 10,3 m (carbaze.com, Fiat 131 1300 L);
+ * 1297 cc, 4 ileri 3.667 / 2.1 / 1.361 / 1, geri 3.526, ayna-mahruti 4.1, iz 1372 / 1315 mm (FIA homologasyon formu 5701, Tofaş 131 Murat 1300).
+ * Tahmin: tork eğrisinin biçimi, lastik ve yay değerleri, zangırdama ve takla eşikleri (Doğan ile Anadol arası).
+ * Hava direnci, son hız 140-145 km/h olsun diye ayarlandı. Modelin dingil mesafesi 2,44 m (gerçeği 2,49).
+ */
+const murat131: CarConfig = {
+  id: 'murat-131',
+  name: 'Murat 131',
+  blurb: 'Yumuşak yaylı aile arabası, acelesi yok.',
+  modelPath: 'models/murat-131/murat-131.glb',
+  drivetrain: 'RWD',
+  credit: {
+    text: 'murat 131 taksi by typhoon476 (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/murat-131-taksi-c7bfe8934a5044f5851026480aea482f',
+  },
+  model: {
+    forward: '+z',
+    glassMaterials: /^m131_window/,
+    paint: { materials: /^m131_paint/, factory: 0x990d0d },
+    stickers: { door: { z: 0.24, y: 0.6, r: 0.19 }, roofZ: -0.42, hoodZ: 1.34, sillY: 0.36 },
+  },
+
+  mass: 965,
+  comHeight: 0.52,
+  comForward: 0.07,
+  inertia: { x: 1290, y: 1340, z: 360 },
+  colliders: [
+    { center: [0, 0.6, -0.18], half: [0.81, 0.3, 2.1] },
+    { center: [0, 1.1, -0.4], half: [0.58, 0.23, 0.85] },
+  ],
+  suspension: { restLength: 0.29, travel: 0.21, stiffness: 28, compression: 2.1, relaxation: 2.7, maxForce: 16000, bodyRoll: 0.85 },
+  tyres: {
+    gripFront: 0.95, gripRear: 0.88, corneringFront: 33000, corneringRear: 29500,
+    grassGrip: 0.55, handbrakeGrip: 0.47, powerSlide: 0.8,
+  },
+  engine: {
+    torque: [[800, 66], [1500, 87], [2200, 97], [3000, 102], [3800, 99], [4600, 93], [5400, 86], [5800, 74], [6200, 58]],
+    idle: 850, launch: 2500, limit: 5900, friction: 26,
+  },
+  gearbox: { ratios: [3.667, 2.1, 1.361, 1], reverse: 3.526, final: 4.1, efficiency: 0.9, shiftTime: 0.34, maxReverseSpeed: 9 },
+  brakes: { force: 7600, biasFront: 0.62, handbrake: 5400 },
+  resistance: { drag: 0.57, rolling: 145, grass: 900 },
+  steering: { maxAngle: 0.62, turnRate: 3.9, returnRate: 5.8, parkingRate: 0.35, counterSteer: 0.55, maxDriftAngle: 0.8, wheelRatio: 7 },
+  shake: { from: 112, full: 138 },
+  rollover: { from: 85, minG: 0.48, hardG: 0.7, lift: 2 },
+  cameras: {
+    chase: { distance: 5.5, height: 1.9 },
+    hood: { eye: [0, 1.12, 0.8], look: [0, 0.92, 12], fov: 66 },
+    cockpit: { eye: [0.335, 1.13, -0.12], look: [0.32, 0.95, 8], fov: 72 },
+  },
+};
+
+/** Sıra, ekrandaki düğmelerin ve 1 / 2 / 3 / 4 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
+export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup, murat131];

@@ -1,5 +1,5 @@
 /**
- * Üç aracın motor sentez profilleri.
+ * Araçların motor sentez profilleri.
  * Kulakla ayarlamayı kolaylaştırmak için tüm parametreler tek yerde ve Türkçe açıklamalıdır.
  * Geliştirmede `?sounds` adresiyle açılan panelden canlı değiştirilip JSON olarak kopyalanabilir.
  */
@@ -253,10 +253,65 @@ const palioCup: EngineProfile = {
   outputGain: 0.48,
 };
 
+/**
+ * Murat 131 — 1.3 itme çubuklu, tek karbüratör, arkadan itiş.
+ * Doğan'ın kardeşi ama daha ince ve daha uysal: belirgin supap tıkırtısı, karbüratör emişi,
+ * hafif metalik egzoz, 4 vitesle yolda yükselen devir ve diferansiyel uğultusu.
+ */
+const murat131: EngineProfile = {
+  id: 'murat-131',
+  name: 'Murat 131',
+  idleRpm: 850,
+  limitRpm: 5900,
+  camOpenRpm: 3600,
+
+  irregularity: 0.85,
+  pulseAttackMs: 0.9,
+  pulseDecayMs: 6.3,
+  combustNoise: 0.2,
+
+  exhaustDelayMs: 9.4,
+  exhaustFeedback: 0.33,
+  exhaustDamping: 0.64,
+  resonances: [
+    { freq: 96, q: 1.7, gain: 0.95 },
+    { freq: 220, q: 1.75, gain: 1.15 },
+    { freq: 540, q: 1.7, gain: 0.82 },
+    { freq: 960, q: 1.4, gain: 0.16 },
+  ],
+  exhaustCutoffMin: 450,
+  exhaustCutoffMax: 1450,
+  saturation: 1.25,
+
+  intakeLevel: 0.52,
+  intakeFreqMin: 290,
+  intakeFreqMax: 760,
+  intakeQ: 1.3,
+
+  valveTick: 0.13,
+  valveFreq: 1550,
+  beltWhir: 0.024,
+  mechHiss: 0.026,
+
+  overrunRumble: 0.7,
+  popRate: 0.14,
+  popIntensity: 0.28,
+
+  firstGearWhine: 0.1,
+  diffWhine: 0.09,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.4,
+  shiftClunkPitch: 0.93,
+
+  outputGain: 0.52,
+};
+
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
   'anadol-a1': anadolA1,
   'dogan-slx': doganSlx,
   'palio-cup': palioCup,
+  'murat-131': murat131,
 };
 
 export function getEngineProfile(id: string): EngineProfile {

@@ -76,7 +76,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 .hint { margin: 16px 0 0; font-size: 13px; line-height: 1.9; opacity: .8; }
 .hint kbd:not(:first-child, kbd + kbd) { margin-left: 8px; }
 
-#cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 #cards button { margin: 0; padding: 12px; font-size: 13px; line-height: 1.45; }
 #cards b { display: block; margin-bottom: 4px; font-size: 16px; }
 #cards span { display: block; }
@@ -163,7 +163,9 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   .touch .pad > div { width: 76px; }
   .touch #menu { flex-direction: column; align-items: flex-end; }
   .touch #screens { align-items: flex-end; }
-  .touch #blurb { display: none; }
+  .touch #blurb, .touch #cards span:last-child { display: none; }
+  .touch #cards button { padding: 6px 10px; }
+  .touch #cards b { margin-bottom: 0; }
   .touch #colors { margin-top: 12px; }
   .touch [data-screen="results"] { margin: auto; }
 }
@@ -175,6 +177,9 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   .panel { padding: 14px 18px 12px; }
   .panel h1 { margin-bottom: 8px; font-size: 22px; }
   .panel.wide { width: min(560px, 100%); }
+  #cards { grid-template-columns: repeat(4, 1fr); }
+  #cards button { padding: 8px; font-size: 12px; }
+  #cards b { font-size: 14px; }
   #blurb { margin: 8px 0; }
   #colors { grid-template-columns: repeat(14, 1fr); gap: 5px; margin-bottom: 8px; }
   .pair { margin-top: 8px; }
