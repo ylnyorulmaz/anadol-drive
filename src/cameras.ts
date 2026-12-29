@@ -133,8 +133,9 @@ export class CameraRig {
     return CAMERA_NAMES[this.mode];
   }
 
-  next() {
-    this.mode = (this.mode + 1) % CAMERA_NAMES.length;
+  setMode(index: number) {
+    this.mode = index;
+    if (this.showcase) return; // vitrin ya da menü tanıtımı bölünmesin
     this.resetLook();
     this.snap = true;
   }
@@ -150,6 +151,15 @@ export class CameraRig {
     } else {
       this.resetLook();
     }
+  }
+
+  /** Menüdeki araba tanıtımı: kamera arabanın çevresinde döner. Açı verilmezse kaldığı yerden sürer. */
+  preview(mounts: CarConfig['cameras'], angle = this.showcaseAngle) {
+    this.mounts = mounts;
+    this.resetLook();
+    this.showcase = true;
+    this.orbit = this.showcaseAngle = angle;
+    this.snap = true;
   }
 
   /** C, 1/2/3 ve R sonrası bakış açısını sıfırla */

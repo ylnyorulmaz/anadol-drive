@@ -5,6 +5,8 @@ type Vec3 = [number, number, number];
 export interface CarConfig {
   id: string;
   name: string;
+  /** Yeni yarış menüsündeki tek cümlelik tanıtım */
+  blurb: string;
   modelPath: string;
   /** RWD: arkadan itiş, FWD: önden çekiş */
   drivetrain: 'RWD' | 'FWD';
@@ -121,6 +123,7 @@ export interface CarConfig {
 const anadolA1: CarConfig = {
   id: 'anadol-a1',
   name: 'Anadol A1',
+  blurb: 'Sakin ve yumuşak, ne yapacağı belli.',
   modelPath: 'models/anadol-a1.glb',
   drivetrain: 'RWD',
   model: { forward: '-x', paint: { materials: /paint_anadol/i } },
@@ -161,6 +164,7 @@ const anadolA1: CarConfig = {
 const doganSlx: CarConfig = {
   id: 'dogan-slx',
   name: 'Doğan SLX',
+  blurb: 'Çevik, gaza ya da el frenine basınca arkasını bırakır.',
   modelPath: 'models/dogan-slx/dogan-slx.glb',
   drivetrain: 'RWD',
   credit: {
@@ -221,6 +225,7 @@ const doganSlx: CarConfig = {
 const palioCup: CarConfig = {
   id: 'palio-cup',
   name: 'Palio Cup',
+  blurb: 'Pist arabası: sert, keskin, yola yapışır.',
   modelPath: 'models/fiat-palio/fiat-palio.glb',
   drivetrain: 'FWD',
   credit: {

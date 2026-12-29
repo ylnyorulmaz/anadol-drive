@@ -1,12 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { ACESFilmicToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Matrix4, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import './style.css';
 import { AudioEngine } from './audio/AudioEngine';
-import { CameraRig } from './cameras';
+import { CAMERA_NAMES, CameraRig } from './cameras';
 import { carsConfig } from './carsConfig';
 import { Hud, showError } from './hud';
-import { Input } from './input';
+import { Input, type LookInput } from './input';
+import { Menu } from './menu';
 import { Race, RACE } from './race/Race';
+import { loadSettings, saveSettings } from './settings';
+import { TouchPad } from './touch';
 import { Car } from './vehicle/Car';
 import { CarModel } from './vehicle/CarModel';
 import { PHYSICS_DT } from './vehicle/CarPhysics';
@@ -38,13 +41,15 @@ async function start() {
 
   const audio = new AudioEngine((on) => hud.setSound(on));
   const toggleSound = () => hud.setSound(audio.toggle());
-  const hud = new Hud({ car: (i) => switchCar(i), toggleGearbox, toggleRivals, toggleSound, restart: () => newRace() }, carsConfig.map((c) => c.name));
+  const hud = new Hud({ car: (i) => switchCar(i), toggleGearbox, toggleSound, pause: () => pause(), reset: () => tryReset() }, carsConfig.map((c) => c.name));
   hud.setSound(audio.enabled);
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('sounds')) {
     void import('./audio/SoundPanel').then(({ SoundPanel }) => new SoundPanel((active) => audio.setPanelSolo(active)));
   }
-  let car = new Car(physics, models[0], world.offroad);
+  const settings = loadSettings(models.length, CAMERA_NAMES.length);
+  let car = new Car(physics, models[settings.car], world.offroad);
   const rig = new CameraRig(camera, car.model.cfg.cameras, physics);
+  rig.mode = settings.camera;
 
   // --- Rakipler: oyuncunun arabasının boyalı kopyaları. Modeller bir kez üretilip saklanır.
   const rivalModels = new Map<CarModel, CarModel[]>();
@@ -71,7 +76,7 @@ async function start() {
       m.root.visible = true;
       return new Car(physics, m, world.offroad);
     });
-    race = new Race(world.track, world.startLine, world.ramps, car, rivals);
+    race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps);
     rig.jump();
     refreshView();
   };
@@ -82,72 +87,154 @@ async function start() {
     car.model.setInsideView(rig.mode === 2 && !rig.showcase);
     hud.setCamera(rig.name);
     hud.setCar(models.indexOf(car.model), car.physics.cfg.engine.limit);
-    hud.setRivals(race !== null);
+    hud.setRacing(race !== null);
     hud.setShowcase(rig.showcase);
   };
   const switchCar = (index: number) => {
     const model = models[index];
-    if (!model || model === car.model) return;
+    if (!model || model === car.model || race) return; // yarışta araba değişmez
+    settings.car = index;
+    saveSettings(settings);
     const old = car;
     car = new Car(physics, model, world.offroad);
     car.physics.takeOver(old.physics); // aynı yer, yön, hız ve vites modu
     old.physics.dispose();
     car.snap();
     rig.resetLook();
-    if (race) newRace(); // rakipler de yeni arabaya geçsin
-    else refreshView();
-  };
-  function toggleRivals() {
-    if (race) clearRace();
-    else newRace();
     refreshView();
-  }
+  };
+  const setGearbox = (mode: 'auto' | 'manual') => {
+    settings.gearbox = car.physics.drivetrain.mode = mode;
+    saveSettings(settings);
+  };
   function toggleGearbox() {
-    const g = car.physics.drivetrain;
-    g.mode = g.mode === 'auto' ? 'manual' : 'auto';
+    setGearbox(car.physics.drivetrain.mode === 'auto' ? 'manual' : 'auto');
   }
+  const setCamera = (index: number) => {
+    rig.setMode(index);
+    settings.camera = index;
+    saveSettings(settings);
+    if (preview === null) refreshView();
+  };
   const reset = () => {
     const t = car.physics.body.translation();
     const s = world.track.at(world.track.nearest(t.x, t.z).index);
     car.teleport(s.p, s.t);
     rig.jump();
   };
-  const input = new Input({
-    reset: () => { if (race?.state !== 'countdown') reset(); },
-    camera: () => {
-      rig.next();
+
+  // --- Menü. Arkada ya donmuş yarış karesi ya da start çizgisinde dönen seçili araba durur.
+  let driving = false; // en az bir kez başlatıldı mı
+  let preview: number | null = null;
+  const spot = world.track.atDistance(world.startLine);
+  const spotTurn = new Quaternion().setFromRotationMatrix(
+    new Matrix4().makeBasis(spot.left, new Vector3().crossVectors(spot.t, spot.left).normalize(), spot.t),
+  );
+  const isActive = () => driving && race?.state !== 'finished';
+  const startDriving = () => {
+    saveSettings(settings);
+    clearRace();
+    const model = models[settings.car];
+    if (model !== car.model) {
+      car.physics.dispose();
+      car = new Car(physics, model, world.offroad);
+    }
+    car.physics.drivetrain.mode = TouchPad.active ? 'auto' : settings.gearbox; // ekranda vites tuşu yok
+    driving = true;
+    if (settings.rivals) newRace();
+    else {
+      car.teleport(spot.p, spot.t);
+      rig.jump();
       refreshView();
+    }
+    menu.close();
+  };
+  /** Arabaları ve kamerayı son fizik durumuna yerleştirir */
+  const draw = (alpha: number, dt = 0, look?: LookInput) => {
+    car.render(alpha);
+    rivals.forEach((r) => r.render(alpha));
+    rig.update(dt, car.position, car.rotation, car.physics.speed, (x, z) => world.track.terrainHeight(x, z), look);
+    sky.follow(car.position);
+  };
+  const setPreview = (index: number | null) => {
+    if (index === preview) return;
+    const first = preview === null;
+    preview = index;
+    if (first || index === null) aimView();
+    rivals.forEach((r) => (r.model.root.visible = index === null));
+    if (index === null) {
+      rig.setShowcase(false);
+      rig.jump();
+      refreshView();
+      draw(1); // duraklatılmış yarışa dönüldüyse araba ve kamera yerine geçsin
+    } else {
+      models.forEach((m, i) => (m.root.visible = i === index));
+      models[index].setInsideView(false);
+      models[index].park(spot.p, spotTurn);
+      rig.preview(models[index].cfg.cameras, first ? 2.5 : undefined);
+    }
+  };
+  const menu = new Menu({
+    settings, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera,
+    changed: (screen) => {
+      input.release();
+      audio.setPaused(screen !== null && screen !== 'results');
+      setPreview(screen === 'race' || (screen !== null && screen !== 'results' && !isActive()) ? settings.car : null);
+      hud.show(driving && preview === null);
     },
+  }, carsConfig);
+  const pause = () => {
+    if (rig.showcase) {
+      rig.setShowcase(false);
+      refreshView();
+    }
+    menu.open('main');
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && menu.screen === null) pause();
+  });
+
+  const tryReset = () => { if (race?.state !== 'countdown') reset(); };
+  const input = new Input({
+    reset: tryReset,
+    camera: () => setCamera((rig.mode + 1) % CAMERA_NAMES.length),
     car: switchCar,
     shift: (dir) => {
       const { drivetrain, speed } = car.physics;
-      drivetrain.mode = 'manual'; // vitese dokunmak manuele geçirir
+      if (drivetrain.mode !== 'manual') setGearbox('manual'); // vitese dokunmak manuele geçirir
       drivetrain.shift(dir, speed);
     },
     toggleGearbox,
-    toggleRivals,
     toggleSound,
     toggleShowcase: () => {
       rig.setShowcase(!rig.showcase);
       refreshView();
     },
-    exitShowcase: () => {
-      if (!rig.showcase) return;
+    escape: () => {
+      if (!rig.showcase) return pause();
       rig.setShowcase(false);
       refreshView();
     },
-    restart: () => newRace(),
-  }, canvas);
+    pause,
+    menuKey: (e) => menu.key(e),
+  }, canvas, new TouchPad(document.querySelector('#touch') as HTMLElement));
   hud.setCredits(carsConfig.flatMap((c) => c.credit ?? []));
 
   // --- Çözünürlük: kare süresi 60 FPS'i aşarsa kademeli düşür
   let pixelRatio = Math.min(devicePixelRatio, 2);
-  const resize = () => {
+  function resize() {
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(innerWidth, innerHeight, false);
+    aimView();
+  }
+  /** Menüde araba, soldaki panelin yanında (dikey ekranda üstünde) kalan boşluğa ortalanır */
+  function aimView() {
     camera.aspect = innerWidth / innerHeight;
+    const shiftX = innerWidth > innerHeight ? -0.17 * innerWidth : 0, shiftY = innerWidth > innerHeight ? 0 : 0.2 * innerHeight;
+    if (preview !== null) camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-  };
+  }
   addEventListener('resize', resize);
   resize();
   let slowTime = 0, frameAvg = 1 / 60;
@@ -168,6 +255,16 @@ async function start() {
     last = now;
     adaptResolution(dt);
 
+    if (menu.screen !== null && menu.screen !== 'results') {
+      const look = input.readLook();
+      if (preview !== null) {
+        rig.update(dt, spot.p, spotTurn, 0, (x, z) => world.track.terrainHeight(x, z), look);
+        sky.follow(spot.p);
+      }
+      renderer.render(scene, camera);
+      return;
+    }
+
     const controls = input.read(Math.min(dt, 0.1));
     accumulator += Math.min(dt, 0.1);
     while (accumulator >= PHYSICS_DT) {
@@ -181,28 +278,28 @@ async function start() {
     }
     if (car.y < -40) reset(); // haritadan düştüyse
 
-    const alpha = accumulator / PHYSICS_DT;
-    car.render(alpha);
-    rivals.forEach((r) => r.render(alpha));
-    rig.update(dt, car.position, car.rotation, car.physics.speed, (x, z) => world.track.terrainHeight(x, z), input.readLook());
+    draw(accumulator / PHYSICS_DT, dt, input.readLook());
     audio.update(dt, { car, rivals, race, camera, cameraMode: rig.showcase ? 0 : rig.mode });
-    sky.follow(car.position);
     hud.update(car.physics);
     hud.updateRace(race);
+    if (race?.state === 'finished') {
+      if (menu.screen === null) menu.open('results');
+      menu.updateResults(race);
+    }
     renderer.render(scene, camera);
   };
 
   // Konsoldan inceleme/ayar için (yalnızca `npm run dev`)
   if (import.meta.env.DEV) Object.assign(window, {
     game: {
-      physics, world, rig, renderer, scene, audio, switchCar, newRace, toggleRivals,
+      physics, world, rig, renderer, scene, audio, menu, settings, switchCar, newRace,
       verifyAudio: () => import('./audio/offlineVerify').then((m) => m.runOfflineVerification()),
       get car() { return car; }, get race() { return race; }, get rivals() { return rivals; },
     },
   });
 
   // Bütün araçlar görünürken bir kare çiz: shader ve dokular hazır olsun, geçişte takılma olmasın.
-  newRace();
+  car.teleport(spot.p, spot.t);
   models.forEach((m) => {
     m.root.visible = true;
     m.root.position.copy(world.track.atDistance(world.startLine).p);
@@ -212,8 +309,9 @@ async function start() {
   rig.update(0, car.position, car.rotation, 0, () => -Infinity);
   renderer.render(scene, camera);
   refreshView();
+  menu.open('main');
   renderer.setAnimationLoop(frame);
-  hud.show();
+  hud.ready();
 }
 
 start().catch((err) => {

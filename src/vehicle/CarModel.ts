@@ -202,7 +202,17 @@ export class CarModel {
     if (this.tintedGlass) this.tintedGlass.opacity = inside ? 0.12 : 0.72;
   }
 
-  update(position: Vector3, rotation: Quaternion, physics: CarPhysics, suspension: number[]) {
+  /** Fiziksiz duruş (menü tanıtımı): tekerlekler modeldeki yerinde, direksiyon hafif kırık */
+  park(position: Vector3, rotation: Quaternion) {
+    this.update(position, rotation, {
+      connectionY: this.wheels.map((w) => w.center.y), steerAngle: 0.35, spin: [0, 0, 0, 0], grounded: 4, braking: false,
+    }, [0, 0, 0, 0]);
+  }
+
+  update(
+    position: Vector3, rotation: Quaternion,
+    physics: Pick<CarPhysics, 'connectionY' | 'steerAngle' | 'spin' | 'grounded' | 'braking'>, suspension: number[],
+  ) {
     this.root.position.copy(position);
     this.root.quaternion.copy(rotation);
     this.rigs.forEach(({ steer, spin }, i) => {

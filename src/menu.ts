@@ -1,0 +1,215 @@
+import { CAMERA_NAMES } from './cameras';
+import type { CarConfig } from './carsConfig';
+import { clock } from './hud';
+import type { Race } from './race/Race';
+import { LAP_CHOICES, type Settings } from './settings';
+
+export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'results';
+
+export interface MenuHost {
+  settings: Settings;
+  /** Sürmekte olan yarış ya da serbest sürüş var mı (Devam et / Baştan başla görünsün mü) */
+  active: () => boolean;
+  sound: () => boolean;
+  start: () => void;
+  toggleSound: () => void;
+  setGearbox: (mode: Settings['gearbox']) => void;
+  setCamera: (index: number) => void;
+  /** Ekran değişince ya da araç seçilince; null = menü kapandı */
+  changed: (screen: Screen | null) => void;
+}
+
+/** Yarış bitince basılı kalan sürüş tuşları menüyü tetiklemesin (ms) */
+const RESULTS_GUARD = 900;
+
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const cycle = <T>(list: readonly T[], current: T, dir: number) => list[(list.indexOf(current) + dir + list.length) % list.length];
+const horsepower = (c: CarConfig) => Math.round(Math.max(...c.engine.torque.map(([rpm, nm]) => (rpm * nm) / 7127)));
+
+/** Ana menü, duraklatma, yeni yarış, ayarlar ve sonuç ekranı. Hepsi klavyeyle gezilir. */
+export class Menu {
+  private stack: Screen[] = [];
+  private root = $('#screens');
+  private cards: HTMLButtonElement[] = [];
+  private guardUntil = 0;
+  private shownResult = '';
+  /** Yeni yarış ekranına girerkenki seçimler; "Geri" bunlara döner */
+  private before: Pick<Settings, 'car' | 'laps' | 'rivals'> | null = null;
+
+  constructor(private host: MenuHost, private carList: CarConfig[]) {
+    this.cards = carList.map((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      const line = (tag: string, text: string) => b.append(Object.assign(document.createElement(tag), { textContent: text }));
+      line('b', c.name);
+      line('span', `${horsepower(c)} bg · ${c.mass} kg`);
+      line('span', c.drivetrain === 'RWD' ? 'Arkadan itiş' : 'Önden çekiş');
+      b.addEventListener('click', () => this.pickCar(i));
+      $('#cards').append(b);
+      return b;
+    });
+
+    const on = (id: string, fn: () => void) => $(`#${id}`).addEventListener('click', fn);
+    on('m-resume', () => this.close());
+    on('m-new', () => this.open('race'));
+    on('m-restart', () => this.host.start());
+    on('m-settings', () => this.open('settings'));
+    on('m-controls', () => this.open('controls'));
+    on('m-start', () => this.host.start());
+    on('again', () => this.host.start());
+    on('r-new', () => this.open('race'));
+    on('r-menu', () => this.open('main'));
+    for (const id of ['o-laps', 'o-rivals', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
+    this.root.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => this.back()));
+  }
+
+  get screen(): Screen | null {
+    return this.stack[this.stack.length - 1] ?? null;
+  }
+
+  open(screen: Screen) {
+    if (this.screen === screen) return;
+    if (screen === 'results') {
+      this.stack = [];
+      this.guardUntil = performance.now() + RESULTS_GUARD;
+    }
+    if (screen === 'race') {
+      const { car, laps, rivals } = this.host.settings;
+      this.before = { car, laps, rivals };
+    }
+    this.stack.push(screen);
+    this.show();
+  }
+
+  close() {
+    this.stack = [];
+    this.show();
+  }
+
+  private back() {
+    if (this.screen === 'race') Object.assign(this.host.settings, this.before);
+    if (this.stack.length > 1) {
+      this.stack.pop();
+      this.show();
+    } else if (this.screen === 'results') this.open('main');
+    else if (this.host.active()) this.close();
+  }
+
+  private show() {
+    const { screen } = this;
+    this.root.hidden = screen === null;
+    $('#hud').inert = screen !== null;
+    this.root.querySelectorAll<HTMLElement>('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== screen; });
+    this.refresh();
+    this.host.changed(screen);
+    if (screen) this.stops()[0]?.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Metinleri ve seçili durumları ayarlardan tazeler */
+  refresh() {
+    const { settings: s } = this.host;
+    const active = this.host.active();
+    $('#m-resume').hidden = $('#m-restart').hidden = !active;
+    $('#m-title').textContent = active ? 'Duraklatıldı' : 'Anadolu Test Pisti';
+    this.root.classList.toggle('paused', active && this.stack[0] === 'main' && this.screen !== 'race');
+    this.cards.forEach((c, i) => {
+      c.setAttribute('aria-checked', String(i === s.car));
+      c.tabIndex = i === s.car ? 0 : -1;
+    });
+    $('#blurb').textContent = this.carList[s.car].blurb;
+    const value = (id: string, text: string) => { $(`#${id} .value`).textContent = text; };
+    value('o-rivals', s.rivals ? '5 rakip' : 'Yok, serbest sürüş');
+    value('o-laps', String(s.laps));
+    $('#o-laps').hidden = !s.rivals;
+    value('o-sound', this.host.sound() ? 'Açık' : 'Kapalı');
+    value('o-gearbox', s.gearbox === 'auto' ? 'Otomatik' : 'Manuel');
+    value('o-camera', CAMERA_NAMES[s.camera]);
+  }
+
+  private pickCar(index: number) {
+    if (index === this.host.settings.car) return;
+    this.host.settings.car = index;
+    this.refresh();
+    this.host.changed(this.screen);
+  }
+
+  private change(id: string, dir: 1 | -1) {
+    const { host } = this, s = host.settings;
+    if (id === 'o-laps') s.laps = cycle(LAP_CHOICES, s.laps, dir);
+    else if (id === 'o-rivals') s.rivals = !s.rivals;
+    else if (id === 'o-sound') host.toggleSound();
+    else if (id === 'o-gearbox') host.setGearbox(s.gearbox === 'auto' ? 'manual' : 'auto');
+    else if (id === 'o-camera') host.setCamera((s.camera + dir + CAMERA_NAMES.length) % CAMERA_NAMES.length);
+    this.refresh();
+  }
+
+  /** Yukarı / aşağı tuşlarının gezdiği duraklar; araç kartları tek duraktır */
+  private stops(): HTMLElement[] {
+    const section = this.root.querySelector<HTMLElement>(`[data-screen="${this.screen}"]`);
+    return [...(section?.querySelectorAll('button') ?? [])].filter((b) => !b.hidden && b.tabIndex >= 0);
+  }
+
+  /** Menü açıkken bütün tuşlar buraya gelir. true: tuş oyuna geçmesin. */
+  key(e: KeyboardEvent): boolean {
+    if (!this.screen) return false;
+    const guarded = this.screen === 'results' && performance.now() < this.guardUntil;
+    const activate = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+    if (guarded || (e.repeat && activate)) {
+      e.preventDefault();
+      return true;
+    }
+    const focused = document.activeElement as HTMLButtonElement;
+    const vertical = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code] ?? 0;
+    const horizontal = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code] ?? 0;
+
+    if (vertical || horizontal) {
+      e.preventDefault();
+      if (e.repeat) return true; // yarıştan basılı kalan tuş menüde kaymasın
+    }
+    if (vertical) {
+      const stops = this.stops(), at = stops.indexOf(focused);
+      stops[at < 0 ? 0 : (at + vertical + stops.length) % stops.length]?.focus();
+    } else if (horizontal) {
+      if (this.cards.includes(focused)) {
+        const next = (this.host.settings.car + horizontal + this.cards.length) % this.cards.length;
+        this.pickCar(next);
+        this.cards[next].focus();
+      } else if (focused?.classList.contains('option')) this.change(focused.id, horizontal as 1 | -1);
+    } else if (activate) {
+      if (!this.stops().includes(focused)) { // fareyle boşluğa tıklanıp odak kaybolduysa
+        e.preventDefault();
+        this.stops()[0]?.focus();
+      } else if (e.code !== 'Space' && this.cards.includes(focused)) {
+        e.preventDefault();
+        this.host.start();
+      }
+    } else if (!e.repeat) {
+      if (e.code === 'Escape' || (e.code === 'KeyP' && this.screen === 'main')) this.back();
+      else if (e.code === 'KeyN') {
+        this.host.toggleSound();
+        this.refresh();
+      }
+    }
+    return true;
+  }
+
+  /** Oyuncu bitirdikten sonra her karede; geridekiler geldikçe liste dolar */
+  updateResults(race: Race) {
+    const order = race.standings(), me = race.player;
+    const cells = order.map((r, i) => [`${i + 1}`, r.name, r.finish === null ? 'yolda' : clock(r.finish)]);
+    const key = cells.join('|') + race.player.finish;
+    if (key === this.shownResult) return;
+    this.shownResult = key;
+    const place = order.indexOf(me) + 1;
+    $('#verdict').textContent = place === 1 ? 'Kazandın' : `${place}. oldun`;
+    $('#my-best').textContent = race.laps > 1 ? `En iyi turun ${clock(me.bestLap)}` : '';
+    $('#table').replaceChildren(...cells.map((row, i) => {
+      const li = document.createElement('li');
+      if (order[i] === me) li.className = 'me';
+      li.append(...row.map((textContent) => Object.assign(document.createElement('span'), { textContent })));
+      return li;
+    }));
+  }
+}
