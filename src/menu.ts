@@ -214,6 +214,8 @@ export class Menu {
       return true;
     }
     const focused = document.activeElement as HTMLButtonElement;
+    const onCustom = document.activeElement === this.custom;
+    if (onCustom && activate) return true; // tarayıcı kendi renk seçicisini açsın
     const vertical = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code] ?? 0;
     const horizontal = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code] ?? 0;
 
@@ -222,16 +224,17 @@ export class Menu {
       if (e.repeat) return true; // yarıştan basılı kalan tuş menüde kaymasın
     }
     if (vertical) {
-      const stops = this.stops(), at = stops.indexOf(focused);
+      const stops = this.stops(), at = stops.indexOf(onCustom ? stops.find((b) => this.swatches.includes(b as HTMLButtonElement))! : focused);
       stops[at < 0 ? 0 : (at + vertical + stops.length) % stops.length]?.focus();
     } else if (horizontal) {
       if (this.cards.includes(focused)) {
         const next = (this.host.settings.car + horizontal + this.cards.length) % this.cards.length;
         this.pickCar(next);
         this.cards[next].focus();
-      } else if (this.swatches.includes(focused)) {
-        const next = cycle(this.swatches, focused, horizontal);
-        next.click();
+      } else if (onCustom || this.swatches.includes(focused)) {
+        // Son durak renk seçicidir; üstüne gelmek rengi değiştirmez, Enter açar
+        const next = cycle<HTMLElement>([...this.swatches, this.custom], onCustom ? this.custom : focused, horizontal);
+        if (next !== this.custom) next.click();
         next.focus();
       } else if (focused?.classList.contains('option')) this.change(focused.id, horizontal as 1 | -1);
     } else if (activate) {
