@@ -29,6 +29,7 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
 - `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD.
 - `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.
 - `src/touch.ts`: telefon tuşları.
+- `src/race/wrongWay.ts`: ters yön uyarısı ne zaman yanar, ne zaman söner.
 - `src/menu.ts`: ana menü, duraklatma, yeni yarış, ayarlar, sonuç ekranı. `src/settings.ts`: tarayıcıda saklanan tercihler.
 - `src/race/Race.ts`: varsayılan tur sayısı, rakip listesi ve zorluk (`RACE`). `AiDriver.ts`: rakip sürücü.
 - `src/vehicle/CarModel.ts`: GLB yükleme, ölçekleme, tekerlek ve direksiyon bağlantısı.
