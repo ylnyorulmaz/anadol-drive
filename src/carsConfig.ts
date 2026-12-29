@@ -1,0 +1,270 @@
+/** Araç ayarları. SI birimleri: metre, kg, saniye, Newton, radyan. Araç ekseni: +Z ileri, +X sol, +Y yukarı. */
+
+type Vec3 = [number, number, number];
+
+export interface CarConfig {
+  id: string;
+  name: string;
+  modelPath: string;
+  /** RWD: arkadan itiş, FWD: önden çekiş */
+  drivetrain: 'RWD' | 'FWD';
+  /** Kaynak model için ekranda gösterilecek atıf */
+  credit?: { text: string; url: string };
+
+  model: {
+    /** GLB'de arabanın burnunun baktığı eksen */
+    forward: '-x' | '+x' | '-z' | '+z';
+    /** Verilirse model Box3 ile ölçülüp bu uzunluğa (m) ölçeklenir ve tabanı y = 0'a oturur */
+    length?: number;
+    /** `length` ile birlikte: gövde altının yerden yüksekliği (m) */
+    groundClearance?: number;
+    /** Tek parça modelde direksiyon simidini içine alan kutu (m) ve simidin yatıklığı (rad) */
+    steeringBox?: { min: Vec3; max: Vec3; tilt: number };
+    /** Füme cama çevrilecek ve parlatılacak malzeme adları */
+    glassMaterials?: RegExp;
+    glossyMaterials?: RegExp;
+    /** Tekerleksiz modele prosedürel Cup tekerlekleri. Z değerleri gövdenin ortasına göre (m) */
+    cupWheels?: { frontZ: number; rearZ: number; halfTrack: number; radius: number; width: number; rimInches: number; spokes: number };
+    /** Rakiplerin boyanacağı malzemeler. `lampBox`: aynı dokuyu paylaşan ama boyanmayacak stoplar (araç ekseni, x = orta çizgiden uzaklık) */
+    paint: { materials: RegExp; lampBox?: { min: Vec3; max: Vec3 } };
+    /** Camları opak boyanmış modelde cam bölgeleri: doku pikseli cinsinden çokgenler */
+    paintedGlass?: { textureSize: number; polygons: [number, number][][] };
+  };
+
+  mass: number;
+  /** Kütle merkezi yüksekliği ve dingil ortasına göre ileri kayması */
+  comHeight: number;
+  comForward: number;
+  /** x: yunuslama, y: savrulma, z: yatma ataleti (kg m²) */
+  inertia: { x: number; y: number; z: number };
+  /** Çarpışma kutuları: merkez + yarı ölçüler */
+  colliders: { center: Vec3; half: Vec3 }[];
+
+  suspension: {
+    restLength: number;
+    travel: number;
+    /** Kütleyle çarpılır. Düşük = yumuşak */
+    stiffness: number;
+    compression: number;
+    relaxation: number;
+    maxForce: number;
+    /** Gövde yatması: 1 = tam fiziksel, 0 = yatmaz */
+    bodyRoll: number;
+  };
+
+  tyres: {
+    /** Asfaltta tutunma katsayısı */
+    gripFront: number;
+    gripRear: number;
+    /** Viraj sertliği (N/rad, teker başına). Düşük = daha esnek yanak */
+    corneringFront: number;
+    corneringRear: number;
+    /** Çimde ve el freni çekiliyken tutunma çarpanı */
+    grassGrip: number;
+    handbrakeGrip: number;
+    /** Gaz verince çekiş tekerleklerinin yanal tutunması ne kadar azalsın: 0 = hiç, 1 = tam */
+    powerSlide: number;
+  };
+
+  engine: {
+    /** Tam gaz tork eğrisi: [devir, Nm] */
+    torque: [number, number][];
+    idle: number;
+    /** Kalkışta debriyajın tuttuğu devir */
+    launch: number;
+    /** Devir kesici */
+    limit: number;
+    /** Gaz kesilince motorun iç sürtünmesi (Nm); motor frenini belirler */
+    friction: number;
+  };
+
+  gearbox: {
+    ratios: number[];
+    reverse: number;
+    final: number;
+    efficiency: number;
+    /** Vites geçişinde çekişin kesildiği süre (s) */
+    shiftTime: number;
+    maxReverseSpeed: number;
+  };
+
+  brakes: { force: number; biasFront: number; handbrake: number };
+
+  /** drag = 0.5 * hava yoğunluğu * Cd * alan; diğerleri N */
+  resistance: { drag: number; rolling: number; grass: number };
+
+  steering: {
+    maxAngle: number;
+    /** Klavyeden direksiyon çevirme / toplama hızı (1/s) */
+    turnRate: number;
+    returnRate: number;
+    /** Kayarken otomatik kontra desteği: 0 = kapalı */
+    counterSteer: number;
+    /** Bu kayma açısından (rad) sonra spin atmayı frenler */
+    maxDriftAngle: number;
+    /** Direksiyon simidi / tekerlek açısı oranı */
+    wheelRatio: number;
+  };
+
+  cameras: {
+    chase: { distance: number; height: number };
+    hood: { eye: Vec3; look: Vec3; fov: number };
+    cockpit: { eye: Vec3; look: Vec3; fov: number };
+  };
+}
+
+/**
+ * Sakin, yumuşak, tahmin edilebilir. Gerçek veriler:
+ * 1198 cc Ford Kent, 49 bhp @ 4800, 90 Nm @ 2700 (Cortina 1200); 4 ileri 3.54 / 2.39 / 1.41 / 1.00;
+ * ön aks yükü %51; 5.60-13 lastik; dönüş çapı 9,6 m. Fabrika kütlesi 828 kg, sürücü ve yakıtla ~920.
+ */
+const anadolA1: CarConfig = {
+  id: 'anadol-a1',
+  name: 'Anadol A1',
+  modelPath: 'models/anadol-a1.glb',
+  drivetrain: 'RWD',
+  model: { forward: '-x', paint: { materials: /paint_anadol/i } },
+
+  mass: 920,
+  comHeight: 0.52,
+  comForward: 0.03,
+  inertia: { x: 1150, y: 1250, z: 330 },
+  colliders: [
+    { center: [0, 0.66, 0], half: [0.78, 0.3, 2.06] },
+    { center: [0, 1.14, -0.4], half: [0.6, 0.24, 0.85] },
+  ],
+  suspension: { restLength: 0.3, travel: 0.22, stiffness: 25, compression: 1.9, relaxation: 2.5, maxForce: 14000, bodyRoll: 0.85 },
+  tyres: {
+    gripFront: 0.92, gripRear: 0.88, corneringFront: 30000, corneringRear: 28000,
+    grassGrip: 0.55, handbrakeGrip: 0.5, powerSlide: 0.55,
+  },
+  engine: {
+    torque: [[800, 62], [1500, 81], [2700, 90], [3500, 87], [4200, 81], [4800, 73], [5400, 59], [5800, 46]],
+    idle: 800, launch: 2300, limit: 5500, friction: 24,
+  },
+  gearbox: { ratios: [3.54, 2.39, 1.41, 1], reverse: 3.96, final: 4.13, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
+  brakes: { force: 7000, biasFront: 0.62, handbrake: 5200 },
+  resistance: { drag: 0.52, rolling: 135, grass: 900 },
+  steering: { maxAngle: 0.58, turnRate: 4.5, returnRate: 6.5, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
+  cameras: {
+    chase: { distance: 5.4, height: 1.95 },
+    hood: { eye: [0, 1.16, 0.72], look: [0, 0.95, 12], fov: 66 },
+    cockpit: { eye: [0.355, 1.14, -0.36], look: [0.32, 0.9, 8], fov: 72 },
+  },
+};
+
+/**
+ * Çevik; gazla ya da el freniyle arkasını tatlı tatlı bırakır. Gerçek veriler:
+ * 1581 cc, 83 hp @ 5500, 125 Nm @ 3000; 0-100 13,2 sn, 170 km/h;
+ * 5 ileri 3.612 / 2.045 / 1.357 / 1 / 0.87, ayna-mahruti 3.9 (Fiat 131); 175/70 R13; dönüş çapı 10,3 m.
+ */
+const doganSlx: CarConfig = {
+  id: 'dogan-slx',
+  name: 'Doğan SLX',
+  modelPath: 'models/dogan-slx/dogan-slx.glb',
+  drivetrain: 'RWD',
+  credit: {
+    text: 'DOGAN SLX by Filcomet (CC-BY)',
+    url: 'https://sketchfab.com/3d-models/dogan-slx-28f27606bd864611aaaa9dab90ba0ae7',
+  },
+  model: {
+    forward: '+z',
+    length: 4.31,
+    steeringBox: { min: [0.2, 0.55, 0.28], max: [0.6, 0.93, 0.46], tilt: 0.35 },
+    paint: { materials: /lambert2SG/, lampBox: { min: [0.3, 0.45, -2.6], max: [0.8, 0.605, -1.9] } },
+    paintedGlass: {
+      textureSize: 2048,
+      polygons: [
+        [[386, 1824], [420, 1804], [475, 1805], [470, 1932]], // arka kelebek
+        [[485, 1805], [663, 1808], [652, 1946], [479, 1942]], // arka kapı
+        [[701, 1812], [974, 1812], [966, 1852], [850, 1946], [685, 1948]], // ön kapı
+        [[1517, 786], [1604, 768], [1765, 752], [1930, 768], [2015, 785], [1967, 962], [1765, 940], [1565, 965]], // ön cam
+        [[1567, 1465], [1765, 1468], [1965, 1465], [1995, 1570], [1870, 1590], [1660, 1590], [1536, 1572]], // arka cam
+      ],
+    },
+  },
+
+  mass: 970,
+  comHeight: 0.5,
+  comForward: 0.08,
+  inertia: { x: 1300, y: 1350, z: 360 },
+  colliders: [
+    { center: [0, 0.58, 0], half: [0.81, 0.3, 2.1] },
+    { center: [0, 1.05, -0.3], half: [0.58, 0.22, 0.85] },
+  ],
+  suspension: { restLength: 0.28, travel: 0.2, stiffness: 33, compression: 2.4, relaxation: 3, maxForce: 16000, bodyRoll: 0.8 },
+  tyres: {
+    gripFront: 1.0, gripRear: 0.89, corneringFront: 37000, corneringRear: 31500,
+    grassGrip: 0.55, handbrakeGrip: 0.45, powerSlide: 1,
+  },
+  engine: {
+    torque: [[800, 82], [1500, 106], [2200, 118], [3000, 125], [4000, 121], [5000, 112], [5500, 106], [6000, 93], [6400, 76]],
+    idle: 850, launch: 2800, limit: 6200, friction: 30,
+  },
+  gearbox: { ratios: [3.612, 2.045, 1.357, 1, 0.87], reverse: 3.244, final: 3.9, efficiency: 0.9, shiftTime: 0.3, maxReverseSpeed: 9 },
+  brakes: { force: 7800, biasFront: 0.62, handbrake: 5600 },
+  resistance: { drag: 0.415, rolling: 140, grass: 900 },
+  steering: { maxAngle: 0.62, turnRate: 5.2, returnRate: 7.2, counterSteer: 0.65, maxDriftAngle: 0.6, wheelRatio: 7 },
+  cameras: {
+    chase: { distance: 5.5, height: 1.85 },
+    hood: { eye: [0, 1.08, 0.75], look: [0, 0.88, 12], fov: 66 },
+    cockpit: { eye: [0.39, 1.04, -0.12], look: [0.35, 0.9, 8], fov: 70 },
+  },
+};
+
+/**
+ * Pist arabası: önden çekiş, sert, keskin, yüksek tutunma. Gerçek veriler:
+ * standart 1.6 16V 106 hp, 148 Nm @ 4500, 0-100 9,5 sn, 188 km/h; pist oranları FIA homologasyon formu
+ * A-5602'den (3.545 / 2.238 / 1.52 / 1.156 / 0.971, ayna-mahruti 4.077); dönüş çapı 10,4 m.
+ * Tahmin: Cup motoru ~120 hp (2002 Palio Sporting'in seviyesi) ve yarış lastiği tutunması.
+ */
+const palioCup: CarConfig = {
+  id: 'palio-cup',
+  name: 'Palio Cup',
+  modelPath: 'models/fiat-palio/fiat-palio.glb',
+  drivetrain: 'FWD',
+  credit: {
+    text: 'Fiat Palio 1997 by Fall0X / allydevs0 (CC-BY)',
+    url: 'https://sketchfab.com/3d-models/fiat-palio-1997-8a3e71d4b4234110b59b09ef663e9448',
+  },
+  model: {
+    forward: '-z',
+    length: 3.74,
+    groundClearance: 0.18,
+    steeringBox: { min: [0.12, 0.66, 0.17], max: [0.54, 1.07, 0.36], tilt: 0.4 },
+    glassMaterials: /^(g8m3|g7m2|g6m3|g11m2|g10m3|g3m0)/,
+    glossyMaterials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0|g3m)/,
+    paint: { materials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0)/ },
+    cupWheels: { frontZ: 1.05, rearZ: -1.28, halfTrack: 0.71, radius: 0.298, width: 0.195, rimInches: 15, spokes: 8 },
+  },
+
+  mass: 950,
+  comHeight: 0.42,
+  comForward: 0.26,
+  inertia: { x: 1050, y: 1150, z: 320 },
+  colliders: [
+    { center: [0, 0.62, 0.1], half: [0.79, 0.3, 1.8] },
+    { center: [0, 1.14, -0.2], half: [0.58, 0.26, 0.95] },
+  ],
+  suspension: { restLength: 0.22, travel: 0.14, stiffness: 62, compression: 4, relaxation: 5, maxForce: 20000, bodyRoll: 0.6 },
+  tyres: {
+    gripFront: 1.24, gripRear: 1.18, corneringFront: 56000, corneringRear: 49000,
+    grassGrip: 0.45, handbrakeGrip: 0.5, powerSlide: 0.35,
+  },
+  engine: {
+    torque: [[900, 85], [2000, 115], [3000, 132], [4500, 150], [5500, 145], [6300, 134], [6800, 118], [7200, 98]],
+    idle: 950, launch: 3600, limit: 7000, friction: 34,
+  },
+  gearbox: { ratios: [3.545, 2.238, 1.52, 1.156, 0.971], reverse: 3.909, final: 4.077, efficiency: 0.92, shiftTime: 0.16, maxReverseSpeed: 9 },
+  brakes: { force: 10000, biasFront: 0.66, handbrake: 5600 },
+  resistance: { drag: 0.5, rolling: 140, grass: 1100 },
+  steering: { maxAngle: 0.54, turnRate: 6.8, returnRate: 8.8, counterSteer: 0.3, maxDriftAngle: 0.7, wheelRatio: 5 },
+  cameras: {
+    chase: { distance: 5, height: 1.85 },
+    hood: { eye: [0, 1.2, 0.85], look: [0, 0.98, 12], fov: 66 },
+    cockpit: { eye: [0.34, 1.17, -0.16], look: [0.3, 1, 8], fov: 72 },
+  },
+};
+
+/** Sıra, ekrandaki düğmelerin ve 1 / 2 / 3 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
+export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup];

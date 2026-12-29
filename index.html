@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anadolu Test Pisti</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud" hidden>
+      <div id="race">
+        <div class="place"><span id="place">1</span><span id="field"></span></div>
+        <dl>
+          <dt>Tur</dt><dd id="lap"></dd>
+          <dt>Süre</dt><dd id="time"></dd>
+          <dt>En iyi</dt><dd id="best"></dd>
+        </dl>
+      </div>
+
+      <div id="menu">
+        <div id="garage" role="group" aria-label="Araç seç"></div>
+        <button id="rivals" type="button"><kbd>T</kbd>Rakipler</button>
+        <button id="sound" type="button" aria-pressed="true"><kbd>N</kbd>Ses</button>
+      </div>
+
+      <div id="count" aria-live="polite"></div>
+
+      <div id="results" hidden>
+        <h2 id="verdict"></h2>
+        <ol id="table"></ol>
+        <button id="again" type="button">Yeniden yarış <kbd>Enter</kbd></button>
+      </div>
+
+      <div id="corner">
+        <div id="help">
+          <b>W A S D</b> / <b>oklar</b> sür · <b>Space</b> el freni · <b>E</b> vites büyüt · <b>Q</b> küçült · <b>M</b> otomatik / manuel<br />
+          <b>C</b> kamera · <b>Z X V</b> etrafa bak · <b>F</b> vitrin · <b>R</b> düzelt · <b>1 2 3</b> araç · <b>T</b> rakipler · <b>N</b> ses · <b>Enter</b> yeniden yarış
+        </div>
+        <div id="credits"></div>
+      </div>
+
+      <div id="gauge">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <path class="track" pathLength="100" d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" />
+          <path class="red" pathLength="100" d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" />
+          <path class="fill" pathLength="100" d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" />
+        </svg>
+        <div id="gear" aria-label="Vites">1</div>
+        <div id="speed">0</div>
+        <div id="unit">km/h</div>
+        <button id="gearbox" type="button" title="Otomatik / manuel (M)"></button>
+        <div id="camera"></div>
+      </div>
+    </div>
+    <div id="loading">Yükleniyor…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

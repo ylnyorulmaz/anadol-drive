@@ -1,0 +1,597 @@
+import { Vector3, type PerspectiveCamera } from 'three';
+import type { Race } from '../race/Race';
+import type { Car } from '../vehicle/Car';
+import { getEngineProfile } from './engineProfiles';
+import { Effects } from './Effects';
+import { EngineVoice, type NodeCounter } from './EngineVoice';
+import workletUrl from './engine-worklet.js?url';
+
+const STORAGE_KEY = 'anadol-drive.sound';
+const MAX_RIVAL_VOICES = 3;
+const RIVAL_MAX_DIST = 165;
+const RIVAL_GAIN = 0.38;
+const SPEED_OF_SOUND = 343;
+const RIVAL_PITCH_OFFSETS = [0.968, 0.986, 1.013, 1.028, 1.042];
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+interface RivalSlot {
+  car: Car | null;
+  pendingCar: Car | null;
+  voice: EngineVoice;
+  pitchOffset: number;
+  fadeTimer: number;
+  fadingOut: boolean;
+}
+
+export interface AudioFrame {
+  car: Car;
+  rivals: Car[];
+  race: Race | null;
+  camera: PerspectiveCamera;
+  cameraMode: number;
+}
+
+/**
+ * Ana ses yöneticisi: AudioContext, ana kazanç, DynamicsCompressor (limiter),
+ * oyuncu motoru, sürüş efektleri, kamera dinleyicisi ve en yakın 3 rakip için uzamsal motor sesi.
+ */
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private warmthNodes: AudioNode[] = [];
+  private limiter: DynamicsCompressorNode | null = null;
+  private workletReady = false;
+  private initStarted = false;
+  private failed = false;
+
+  private playerVoice: EngineVoice | null = null;
+  private effects: Effects | null = null;
+  private rivalSlots: RivalSlot[] = [];
+  private rivalProfileId = '';
+
+  private lastCar: Car | null = null;
+  private lastCarId = '';
+  private lastCameraMode = -1;
+  private lastRace: Race | null = null;
+
+  // Dinleyici ve Doppler vektörleri (kare başına tahsis yok)
+  private readonly camPos = new Vector3();
+  private readonly prevCamPos = new Vector3();
+  private readonly camVel = new Vector3();
+  private readonly camFwd = new Vector3();
+  private readonly camUp = new Vector3();
+  private readonly tmpDir = new Vector3();
+  private hasPrevCam = false;
+
+  private _enabled = true;
+  private _panelSolo = false;
+  private _activeNodes = 0;
+
+  private readonly counter: NodeCounter = {
+    add: (n: number) => { this._activeNodes += n; },
+  };
+
+  private onMuteChange?: (enabled: boolean) => void;
+  private unlockHandler: () => void;
+  private visibilityHandler: () => void;
+
+  constructor(onMuteChange?: (enabled: boolean) => void) {
+    this.onMuteChange = onMuteChange;
+    this._enabled = this.loadMutePref();
+
+    this.unlockHandler = () => {
+      void this.unlock();
+    };
+    this.visibilityHandler = () => {
+      this.handleVisibility();
+    };
+
+    addEventListener('keydown', this.unlockHandler, { passive: true });
+    addEventListener('pointerdown', this.unlockHandler, { passive: true });
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
+
+  get enabled() {
+    return this._enabled;
+  }
+
+  /** Aktif Web Audio düğüm sayısı (sızıntı doğrulaması için) */
+  get activeNodeCount() {
+    return this._activeNodes;
+  }
+
+  /** Aktif rakip motor sayısı (en fazla 3) */
+  get activeRivalCount() {
+    return this.rivalSlots.filter((s) => s.car !== null).length;
+  }
+
+  get ready() {
+    return this.workletReady && this.ctx !== null && !this.failed;
+  }
+
+  /** ?sounds geliştirme paneli çalarken oyun sesini geçici sustur */
+  setPanelSolo(active: boolean) {
+    this._panelSolo = active;
+    this.applyMasterGain();
+  }
+
+  toggle(): boolean {
+    this._enabled = !this._enabled;
+    this.saveMutePref(this._enabled);
+    if (this._enabled) {
+      void this.unlock();
+    }
+    this.applyMasterGain();
+    this.onMuteChange?.(this._enabled);
+    return this._enabled;
+  }
+
+  /** Test ve manuel başlatma için dışa açık kilit açma */
+  async ensureStarted(): Promise<boolean> {
+    await this.unlock();
+    return this.ready;
+  }
+
+  private loadMutePref(): boolean {
+    try {
+      const v = localStorage.getItem(STORAGE_KEY);
+      if (v === '0' || v === 'false') return false;
+      if (v === '1' || v === 'true') return true;
+    } catch {
+      // gizli mod / depolama kapalı olabilir
+    }
+    return true;
+  }
+
+  private saveMutePref(on: boolean) {
+    try {
+      localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
+    } catch {
+      // yoksay
+    }
+  }
+
+  private async unlock() {
+    if (this.failed) return;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended' && this._enabled && !document.hidden) {
+        try { await this.ctx.resume(); } catch { /* yoksay */ }
+      }
+      return;
+    }
+    if (this.initStarted) return;
+    this.initStarted = true;
+
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx || !AudioCtx.prototype) {
+        this.failed = true;
+        return;
+      }
+      const ctx = new AudioCtx();
+      if (!ctx.audioWorklet) {
+        await ctx.close();
+        this.failed = true;
+        console.warn('[AudioEngine] AudioWorklet desteklenmiyor, oyun sessiz devam edecek.');
+        return;
+      }
+
+      await ctx.audioWorklet.addModule(workletUrl);
+
+      const master = ctx.createGain();
+      master.gain.value = this.targetMasterLevel();
+
+      // Sıcak ana EQ zinciri: gövdeyi dolgunlaştırır, kulak yoran 2.5 kHz+ sertliği yumuşatır
+      const lowShelf = ctx.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.value = 135;
+      lowShelf.gain.value = 2.8;
+
+      const highShelf = ctx.createBiquadFilter();
+      highShelf.type = 'highshelf';
+      highShelf.frequency.value = 2200;
+      highShelf.gain.value = -5.0;
+
+      const masterLp = ctx.createBiquadFilter();
+      masterLp.type = 'lowpass';
+      masterLp.frequency.value = 4400;
+      masterLp.Q.value = 0.65;
+
+      // Limiter olarak DynamicsCompressor
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -3;
+      comp.knee.value = 6;
+      comp.ratio.value = 16;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.08;
+
+      master.connect(lowShelf);
+      lowShelf.connect(highShelf);
+      highShelf.connect(masterLp);
+      masterLp.connect(comp);
+      comp.connect(ctx.destination);
+      this.warmthNodes = [lowShelf, highShelf, masterLp];
+      this.counter.add(5);
+
+      this.ctx = ctx;
+      this.masterGain = master;
+      this.limiter = comp;
+      this.effects = new Effects(ctx, master, this.counter);
+      this.workletReady = true;
+
+      if (ctx.state === 'suspended' && this._enabled && !document.hidden) {
+        await ctx.resume();
+      }
+
+      removeEventListener('keydown', this.unlockHandler);
+      removeEventListener('pointerdown', this.unlockHandler);
+    } catch (err) {
+      this.failed = true;
+      console.warn('[AudioEngine] Ses başlatılamadı, oyun sessiz devam edecek:', err);
+    }
+  }
+
+  private targetMasterLevel(): number {
+    return this._enabled && !this._panelSolo && !document.hidden ? 0.88 : 0;
+  }
+
+  private applyMasterGain() {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const target = this.targetMasterLevel();
+    this.masterGain.gain.setTargetAtTime(target, now, 0.03);
+    if (target > 0 && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+  }
+
+  private handleVisibility() {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    if (document.hidden) {
+      this.masterGain.gain.setTargetAtTime(0, now, 0.015);
+      void this.ctx.suspend();
+    } else if (this._enabled && !this._panelSolo) {
+      void this.ctx.resume();
+      this.masterGain.gain.setTargetAtTime(0.88, now, 0.04);
+    }
+  }
+
+  /** Tek çerçeve güncellemesi — main.ts'te frame() içinden yalnızca bu çağrılır. */
+  update(dt: number, frame: AudioFrame) {
+    if (!this.workletReady || !this.ctx || !this.masterGain) return;
+
+    const { car, rivals, race, camera, cameraMode } = frame;
+    const phys = car.physics;
+    const cfg = phys.cfg;
+
+    // 1) Dinleyici konumu, yönü ve hızı (Three.js kamerası)
+    this.updateListener(dt, camera, cameraMode !== this.lastCameraMode);
+
+    // 2) Araç değiştiyse eski oyuncu motorunu söküp yenisini kur
+    if (car !== this.lastCar || cfg.id !== this.lastCarId) {
+      this.rebuildPlayerVoice(car, cameraMode);
+    }
+
+    // Yarış değiştiyse veya rakipler kapandıysa eski rakip düğümlerini temizle
+    if (race !== this.lastRace || rivals.length === 0 || (rivals.length > 0 && rivals[0].physics.cfg.id !== this.rivalProfileId)) {
+      this.lastRace = race;
+      this.clearRivals();
+    }
+
+    // 3) Oyuncu motor sesi güncellemesi
+    if (this.playerVoice) {
+      const dtGear = phys.drivetrain;
+      const clutchSlip = computeClutchSlip(phys);
+      this.playerVoice.update({
+        rpm: dtGear.rpm,
+        throttle: dtGear.throttle,
+        speed: phys.speed,
+        gear: dtGear.gear,
+        limiter: dtGear.limiter,
+        shifting: dtGear.isShifting,
+        clutchSlip,
+        cameraMode: cameraMode !== this.lastCameraMode ? cameraMode : undefined,
+      });
+      this.lastCameraMode = cameraMode;
+    }
+
+    // 4) Diğer sürüş efektleri
+    this.effects?.update(dt, car, race, cameraMode);
+
+    // 5) Rakipler: en yakın 3 rakibin motoru, PannerNode + Doppler + çapraz geçiş
+    if (rivals.length > 0) {
+      this.updateRivals(dt, rivals, cameraMode);
+    }
+  }
+
+  private updateListener(dt: number, camera: PerspectiveCamera, cameraSwitched: boolean) {
+    if (!this.ctx) return;
+    const listener = this.ctx.listener;
+    const now = this.ctx.currentTime;
+
+    this.camPos.copy(camera.position);
+    this.camFwd.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    this.camUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+
+    if (listener.positionX) {
+      listener.positionX.setTargetAtTime(this.camPos.x, now, 0.012);
+      listener.positionY.setTargetAtTime(this.camPos.y, now, 0.012);
+      listener.positionZ.setTargetAtTime(this.camPos.z, now, 0.012);
+      listener.forwardX.setTargetAtTime(this.camFwd.x, now, 0.012);
+      listener.forwardY.setTargetAtTime(this.camFwd.y, now, 0.012);
+      listener.forwardZ.setTargetAtTime(this.camFwd.z, now, 0.012);
+      listener.upX.setTargetAtTime(this.camUp.x, now, 0.012);
+      listener.upY.setTargetAtTime(this.camUp.y, now, 0.012);
+      listener.upZ.setTargetAtTime(this.camUp.z, now, 0.012);
+    } else {
+      listener.setPosition(this.camPos.x, this.camPos.y, this.camPos.z);
+      listener.setOrientation(
+        this.camFwd.x, this.camFwd.y, this.camFwd.z,
+        this.camUp.x, this.camUp.y, this.camUp.z,
+      );
+    }
+
+    // Doppler için yumuşatılmış kamera hızı (ışınlanma / kamera geçişinde sıçrama olmasın)
+    if (!this.hasPrevCam || cameraSwitched || dt <= 0.0001 || dt > 0.15) {
+      this.camVel.set(0, 0, 0);
+    } else {
+      const dx = this.camPos.x - this.prevCamPos.x;
+      const dy = this.camPos.y - this.prevCamPos.y;
+      const dz = this.camPos.z - this.prevCamPos.z;
+      if (dx * dx + dy * dy + dz * dz > 64) {
+        this.camVel.set(0, 0, 0);
+      } else {
+        const vx = dx / dt, vy = dy / dt, vz = dz / dt;
+        this.camVel.x += (vx - this.camVel.x) * 0.35;
+        this.camVel.y += (vy - this.camVel.y) * 0.35;
+        this.camVel.z += (vz - this.camVel.z) * 0.35;
+      }
+    }
+    this.prevCamPos.copy(this.camPos);
+    this.hasPrevCam = true;
+  }
+
+  private rebuildPlayerVoice(car: Car, cameraMode: number) {
+    this.playerVoice?.dispose();
+    this.playerVoice = null;
+    this.lastCar = car;
+    this.lastCarId = car.physics.cfg.id;
+    this.lastCameraMode = -1;
+
+    if (!this.ctx || !this.masterGain) return;
+    const profile = getEngineProfile(car.physics.cfg.id);
+    this.playerVoice = new EngineVoice(this.ctx, this.masterGain, profile, {
+      spatial: false,
+      initialRpm: car.physics.drivetrain.rpm,
+      initialThrottle: car.physics.drivetrain.throttle,
+      initialGain: 0.92,
+      counter: this.counter,
+    });
+    this.playerVoice.update({
+      rpm: car.physics.drivetrain.rpm,
+      throttle: car.physics.drivetrain.throttle,
+      speed: car.physics.speed,
+      gear: car.physics.drivetrain.gear,
+      limiter: car.physics.drivetrain.limiter,
+      shifting: car.physics.drivetrain.isShifting,
+      cameraMode,
+      snap: true,
+    });
+    this.lastCameraMode = cameraMode;
+  }
+
+  private ensureRivalPool(rivals: Car[]) {
+    if (!this.ctx || !this.masterGain || this.rivalSlots.length > 0) return;
+    const profileId = rivals[0].physics.cfg.id;
+    const profile = getEngineProfile(profileId);
+    this.rivalProfileId = profileId;
+
+    const count = Math.min(MAX_RIVAL_VOICES, rivals.length);
+    for (let i = 0; i < count; i++) {
+      const voice = new EngineVoice(this.ctx, this.masterGain, profile, {
+        spatial: true,
+        seed: 1009 + i * 7919,
+        initialGain: 0,
+        initialRpm: profile.idleRpm,
+        initialThrottle: 0,
+        counter: this.counter,
+      });
+      this.rivalSlots.push({
+        car: null,
+        pendingCar: null,
+        voice,
+        pitchOffset: 1,
+        fadeTimer: 0,
+        fadingOut: false,
+      });
+    }
+  }
+
+  private clearRivals() {
+    for (const slot of this.rivalSlots) {
+      slot.voice.dispose();
+    }
+    this.rivalSlots.length = 0;
+    this.rivalProfileId = '';
+  }
+
+  private updateRivals(dt: number, rivals: Car[], cameraMode: number) {
+    this.ensureRivalPool(rivals);
+    if (this.rivalSlots.length === 0) return;
+
+    const maxDistSq = RIVAL_MAX_DIST * RIVAL_MAX_DIST;
+    const activeSet = new Set<Car>();
+    for (const s of this.rivalSlots) {
+      if (s.car && !s.fadingOut) activeSet.add(s.car);
+    }
+
+    // Rakipleri kameraya uzaklığa göre sırala (mevcut çalanlara 5 m histerezis)
+    const ranked: { car: Car; idx: number; score: number }[] = [];
+    for (let i = 0; i < rivals.length; i++) {
+      const r = rivals[i];
+      const dx = r.position.x - this.camPos.x;
+      const dy = r.position.y - this.camPos.y;
+      const dz = r.position.z - this.camPos.z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq > maxDistSq) continue;
+      const d = Math.sqrt(dSq);
+      ranked.push({ car: r, idx: i, score: activeSet.has(r) ? d - 5 : d });
+    }
+    ranked.sort((a, b) => a.score - b.score);
+
+    const desired = ranked.slice(0, this.rivalSlots.length);
+    const desiredSet = new Set(desired.map((d) => d.car));
+
+    // 1) Artık en yakın 3'te olmayan slotları kısa çapraz geçişle kapat
+    for (const slot of this.rivalSlots) {
+      if (slot.car && !desiredSet.has(slot.car) && !slot.fadingOut) {
+        slot.fadingOut = true;
+        slot.fadeTimer = 0.085;
+        slot.voice.setGain(0, 0.025);
+      }
+      if (slot.pendingCar && !desiredSet.has(slot.pendingCar)) {
+        slot.pendingCar = null;
+      }
+    }
+
+    // 2) Yeni giren rakipleri boş ya da kapanmakta olan slota ata
+    for (const item of desired) {
+      const alreadyAssigned = this.rivalSlots.some(
+        (s) => s.car === item.car || s.pendingCar === item.car,
+      );
+      if (alreadyAssigned) {
+        // Kapanmak üzereyken tekrar en yakın 3'e girdiyse geri aç
+        const rev = this.rivalSlots.find((s) => s.car === item.car && s.fadingOut);
+        if (rev) {
+          rev.fadingOut = false;
+          rev.pendingCar = null;
+        }
+        continue;
+      }
+
+      const empty = this.rivalSlots.find((s) => s.car === null);
+      if (empty) {
+        this.bindRivalSlot(empty, item.car, item.idx);
+      } else {
+        const fading = this.rivalSlots.find((s) => s.fadingOut && s.pendingCar === null);
+        if (fading) {
+          fading.pendingCar = item.car;
+        }
+      }
+    }
+
+    const cabinRivalScale = cameraMode === 2 ? 0.72 : 1.0;
+
+    // 3) Tüm slotların konum, Doppler ve motor durumunu güncelle
+    for (const slot of this.rivalSlots) {
+      if (slot.fadingOut) {
+        slot.fadeTimer -= dt;
+        if (slot.fadeTimer <= 0) {
+          slot.fadingOut = false;
+          if (slot.pendingCar) {
+            const idx = rivals.indexOf(slot.pendingCar);
+            const nextCar = slot.pendingCar;
+            slot.pendingCar = null;
+            this.bindRivalSlot(slot, nextCar, idx >= 0 ? idx : 0);
+          } else {
+            slot.car = null;
+            slot.voice.setGain(0, 0.02);
+          }
+        }
+      }
+
+      if (!slot.car) continue;
+      const r = slot.car;
+      const p = r.position;
+      slot.voice.setPosition(p.x, p.y + 0.6, p.z);
+
+      // Bağıl hızdan Doppler hesabı (0.8 .. 1.25 arası)
+      this.tmpDir.set(p.x - this.camPos.x, p.y - this.camPos.y, p.z - this.camPos.z);
+      const dist = this.tmpDir.length();
+      let doppler = 1.0;
+      if (dist > 0.25) {
+        this.tmpDir.multiplyScalar(1 / dist);
+        const rv = r.physics.body.linvel();
+        const vCamAlong = this.camVel.dot(this.tmpDir);
+        const vRivalAlong = rv.x * this.tmpDir.x + rv.y * this.tmpDir.y + rv.z * this.tmpDir.z;
+        const vClosing = vCamAlong - vRivalAlong;
+        doppler = clamp(SPEED_OF_SOUND / Math.max(60, SPEED_OF_SOUND - vClosing), 0.8, 1.25);
+      }
+
+      if (!slot.fadingOut) {
+        slot.voice.setGain(RIVAL_GAIN * cabinRivalScale, 0.045);
+      }
+
+      const g = r.physics.drivetrain;
+      slot.voice.update({
+        rpm: g.rpm,
+        throttle: g.throttle,
+        speed: r.physics.speed,
+        gear: g.gear,
+        limiter: g.limiter,
+        shifting: g.isShifting,
+        pitchScale: doppler * slot.pitchOffset,
+        cameraMode: 0,
+      });
+    }
+  }
+
+  private bindRivalSlot(slot: RivalSlot, car: Car, rivalIndex: number) {
+    slot.car = car;
+    slot.fadingOut = false;
+    slot.fadeTimer = 0;
+    slot.pitchOffset = RIVAL_PITCH_OFFSETS[rivalIndex % RIVAL_PITCH_OFFSETS.length];
+    slot.voice.setPosition(car.position.x, car.position.y + 0.6, car.position.z);
+    const g = car.physics.drivetrain;
+    slot.voice.update({
+      rpm: g.rpm,
+      throttle: g.throttle,
+      speed: car.physics.speed,
+      gear: g.gear,
+      limiter: g.limiter,
+      shifting: g.isShifting,
+      pitchScale: slot.pitchOffset,
+      cameraMode: 0,
+      snap: true,
+    });
+    slot.voice.setGain(RIVAL_GAIN, 0.05);
+  }
+
+  dispose() {
+    removeEventListener('keydown', this.unlockHandler);
+    removeEventListener('pointerdown', this.unlockHandler);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
+    this.clearRivals();
+    this.playerVoice?.dispose();
+    this.playerVoice = null;
+    this.effects?.dispose();
+    this.effects = null;
+    this.masterGain?.disconnect();
+    for (const n of this.warmthNodes) n.disconnect();
+    this.limiter?.disconnect();
+    if (this.masterGain) this.counter.add(-(2 + this.warmthNodes.length));
+    this.warmthNodes = [];
+    this.masterGain = null;
+    this.limiter = null;
+    if (this.ctx) {
+      void this.ctx.close();
+      this.ctx = null;
+    }
+    this.workletReady = false;
+  }
+}
+
+/** Kalkışta debriyaj kaydırma miktarı (0..1): motor devri tekerleğin bağlı devrinden yüksekse */
+function computeClutchSlip(phys: Car['physics']): number {
+  const { drivetrain: g, cfg, speed, wheels } = phys;
+  if (g.isShifting || g.throttle < 0.08) return 0;
+  const drivenIdx = cfg.drivetrain === 'FWD' ? 0 : 2;
+  const radius = wheels[drivenIdx]?.radius ?? 0.3;
+  const gearRatio = (g.gear < 0 ? cfg.gearbox.reverse : cfg.gearbox.ratios[g.gear - 1] ?? 1) * cfg.gearbox.final;
+  const coupled = ((Math.abs(speed) / radius) * gearRatio * 60) / (2 * Math.PI);
+  const diff = g.rpm - coupled;
+  if (diff <= 150) return 0;
+  return Math.min(1, (diff - 150) / Math.max(400, cfg.engine.launch - cfg.engine.idle));
+}

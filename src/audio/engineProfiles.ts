@@ -1,0 +1,276 @@
+/**
+ * Üç aracın motor sentez profilleri.
+ * Kulakla ayarlamayı kolaylaştırmak için tüm parametreler tek yerde ve Türkçe açıklamalıdır.
+ * Geliştirmede `?sounds` adresiyle açılan panelden canlı değiştirilip JSON olarak kopyalanabilir.
+ */
+
+export interface ResonanceBand {
+  /** Rezonans merkez frekansı (Hz) */
+  freq: number;
+  /** Filtre darlığı (Q): yüksek = daha tınlayan/metalik, düşük = daha geniş/yumuşak */
+  q: number;
+  /** Bu rezonans bandının göreli kazancı */
+  gain: number;
+}
+
+export interface EngineProfile {
+  /** Araç kimliği (`carsConfig.ts` ile aynı) */
+  id: string;
+  /** Ekranda/panelde görünen ad */
+  name: string;
+  /** Rölanti devri (rpm) */
+  idleRpm: number;
+  /** Devir kesici devri (rpm) */
+  limitRpm: number;
+  /** Eksantriğin/sesin açılmaya başladığı üst devir eşiği (rpm) */
+  camOpenRpm: number;
+
+  /** Rölanti ve ateşleme düzensizliği (0..1.5): yüksek = sallanan, canlı eski motor */
+  irregularity: number;
+  /** Yanma basınç darbesinin yükselme süresi (ms): kısa = sert/keskin, uzun = yumuşak/tok */
+  pulseAttackMs: number;
+  /** Yanma basınç darbesinin sönme süresi (ms): uzun = dolgun bas, kısa = kuru/çıtır */
+  pulseDecayMs: number;
+  /** Her ateşlemeye eklenen sıcak yanma havası/hırıltı patlaması (0..1) */
+  combustNoise: number;
+
+  /** Egzoz boru yansıma gecikmesi (ms): uzun boru = daha tok/derin rezonans */
+  exhaustDelayMs: number;
+  /** Egzoz gecikme hattı geri beslemesi (0..0.58): yüksek = boru tınlaması belirgin */
+  exhaustFeedback: number;
+  /** Gecikme hattı içi yüksek frekans sönümü (0.15..0.9): yüksek = daha koyu/boğuk boru */
+  exhaustDamping: number;
+  /** Egzoz 3-4 rezonans formantı (Hz, Q, gain) */
+  resonances: [ResonanceBand, ResonanceBand, ResonanceBand, ResonanceBand];
+  /** Egzoz düşük geçiren alt sınırı (Hz — rölanti ve gaz kesmede) */
+  exhaustCutoffMin: number;
+  /** Egzoz düşük geçiren üst sınırı (Hz — tam gaz yüksek devirde) */
+  exhaustCutoffMax: number;
+  /** Egzoz yumuşak doyum sürücüsü (tanh drive): düşük = temiz/yumuşak, yüksek = tok hırıltı */
+  saturation: number;
+
+  /** Emme (karbüratör / hava kutusu) ses seviyesi (0..1.5) */
+  intakeLevel: number;
+  /** Emme bant geçiren alt frekansı (Hz — kapalı gazda) */
+  intakeFreqMin: number;
+  /** Emme bant geçiren üst frekansı (Hz — tam gazda) */
+  intakeFreqMax: number;
+  /** Emme filtre darlığı (Q) */
+  intakeQ: number;
+
+  /** Supap tıkırtısı (itme çubuğu / külbütör) seviyesi (0..0.4) */
+  valveTick: number;
+  /** Supap tıkırtısı merkez frekansı (Hz) */
+  valveFreq: number;
+  /** Kayış / eksantrik zinciri uğultusu (0..0.15) */
+  beltWhir: number;
+  /** Devirle artan ince mekanik sürtünme dokusu (0..0.15) */
+  mechHiss: number;
+
+  /** Gaz kesilince motor freni homurtusu yoğunluğu (0..1.2) */
+  overrunRumble: number;
+  /** Gaz kesilince egzoz çıtırtı/patlama sıklığı (0..1.5) */
+  popRate: number;
+  /** Egzoz patlama şiddeti (0..1.2) */
+  popIntensity: number;
+
+  /** 1. vites ve geri viteste dişli iniltisi (0..0.35) */
+  firstGearWhine: number;
+  /** Hıza bağlı arka diferansiyel uğultusu (0..0.3) */
+  diffWhine: number;
+  /** Düz dişli yarış şanzımanı iniltisi (0..0.35) */
+  straightCutWhine: number;
+
+  /** Vites değişiminde mekanik "klak" şiddeti (0..1) */
+  shiftClunkGain: number;
+  /** Vites "klak" perdesi (0.7..1.4) */
+  shiftClunkPitch: number;
+
+  /** Profilin genel çıkış kazancı (tepe 1.0 altında kalacak şekilde) */
+  outputGain: number;
+}
+
+/**
+ * Anadol A1 — 1198 cc Ford Kent, itme çubuklu OHV, tek karbüratör, dar tek egzoz.
+ * Yumuşak, sıcak, tok, yaşlı. Hafif sallanan 800 rpm rölanti, tatlı supap tıkırtısı,
+ * karbüratör emiş homurtusu ve 1./geri viteste hafif klasik dişli sesi.
+ */
+const anadolA1: EngineProfile = {
+  id: 'anadol-a1',
+  name: 'Anadol A1',
+  idleRpm: 800,
+  limitRpm: 5500,
+  camOpenRpm: 4200,
+
+  irregularity: 1.05,
+  pulseAttackMs: 1.15,
+  pulseDecayMs: 7.8,
+  combustNoise: 0.14,
+
+  exhaustDelayMs: 11.4,
+  exhaustFeedback: 0.30,
+  exhaustDamping: 0.78,
+  resonances: [
+    { freq: 85, q: 1.65, gain: 1.25 },
+    { freq: 190, q: 1.6, gain: 0.88 },
+    { freq: 420, q: 1.5, gain: 0.36 },
+    { freq: 760, q: 1.2, gain: 0.0 },
+  ],
+  exhaustCutoffMin: 340,
+  exhaustCutoffMax: 960,
+  saturation: 0.95,
+
+  intakeLevel: 0.56,
+  intakeFreqMin: 230,
+  intakeFreqMax: 580,
+  intakeQ: 1.25,
+
+  valveTick: 0.16,
+  valveFreq: 1450,
+  beltWhir: 0.025,
+  mechHiss: 0.022,
+
+  overrunRumble: 0.65,
+  popRate: 0.04,
+  popIntensity: 0.16,
+
+  firstGearWhine: 0.14,
+  diffWhine: 0.03,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.36,
+  shiftClunkPitch: 0.85,
+
+  outputGain: 0.54,
+};
+
+/**
+ * Doğan SLX — 1.6 enjeksiyonlu, arkadan itiş.
+ * Gırtlaktan, tok ve hafif metalik sokak egzozu; 3000 rpm üstünde dolgun hırıltı,
+ * gaz kesilince tek tük tok pat pat, hıza bağlı ince diferansiyel uğultusu.
+ */
+const doganSlx: EngineProfile = {
+  id: 'dogan-slx',
+  name: 'Doğan SLX',
+  idleRpm: 850,
+  limitRpm: 6200,
+  camOpenRpm: 3000,
+
+  irregularity: 0.65,
+  pulseAttackMs: 0.72,
+  pulseDecayMs: 5.4,
+  combustNoise: 0.28,
+
+  exhaustDelayMs: 8.1,
+  exhaustFeedback: 0.36,
+  exhaustDamping: 0.52,
+  resonances: [
+    { freq: 105, q: 1.75, gain: 0.72 },
+    { freq: 240, q: 1.85, gain: 1.38 },
+    { freq: 620, q: 1.85, gain: 1.28 },
+    { freq: 1120, q: 1.6, gain: 0.35 },
+  ],
+  exhaustCutoffMin: 560,
+  exhaustCutoffMax: 1950,
+  saturation: 1.65,
+
+  intakeLevel: 0.46,
+  intakeFreqMin: 340,
+  intakeFreqMax: 960,
+  intakeQ: 1.4,
+
+  valveTick: 0.06,
+  valveFreq: 1650,
+  beltWhir: 0.022,
+  mechHiss: 0.03,
+
+  overrunRumble: 0.75,
+  popRate: 0.34,
+  popIntensity: 0.46,
+
+  firstGearWhine: 0.05,
+  diffWhine: 0.11,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.42,
+  shiftClunkPitch: 1.0,
+
+  outputGain: 0.50,
+};
+
+/**
+ * Palio Cup — 1.6 16V yarış motoru, düz geçişli egzoz.
+ * Kuru, diri, sportif ve keskin — kulak tırmalamadan tiz harmonikli.
+ * 950 rpm diri rölanti, baskın hava kutusu emmesi, 4500 rpm üstünde açılan yarış sesi,
+ * gaz kesilince çıtırtı/patlama, ölçülü düz dişli şanzıman iniltisi, sert vites.
+ */
+const palioCup: EngineProfile = {
+  id: 'palio-cup',
+  name: 'Palio Cup',
+  idleRpm: 950,
+  limitRpm: 7000,
+  camOpenRpm: 4500,
+
+  irregularity: 0.80,
+  pulseAttackMs: 0.42,
+  pulseDecayMs: 3.6,
+  combustNoise: 0.42,
+
+  exhaustDelayMs: 6.7,
+  exhaustFeedback: 0.40,
+  exhaustDamping: 0.32,
+  resonances: [
+    { freq: 130, q: 1.85, gain: 0.55 },
+    { freq: 340, q: 1.95, gain: 1.12 },
+    { freq: 900, q: 1.95, gain: 1.45 },
+    { freq: 1580, q: 1.8, gain: 0.95 },
+  ],
+  exhaustCutoffMin: 860,
+  exhaustCutoffMax: 3050,
+  saturation: 2.2,
+
+  intakeLevel: 0.86,
+  intakeFreqMin: 460,
+  intakeFreqMax: 1550,
+  intakeQ: 1.55,
+
+  valveTick: 0.05,
+  valveFreq: 1950,
+  beltWhir: 0.032,
+  mechHiss: 0.045,
+
+  overrunRumble: 0.65,
+  popRate: 1.05,
+  popIntensity: 0.72,
+
+  firstGearWhine: 0.06,
+  diffWhine: 0.02,
+  straightCutWhine: 0.16,
+
+  shiftClunkGain: 0.58,
+  shiftClunkPitch: 1.22,
+
+  outputGain: 0.48,
+};
+
+export const ENGINE_PROFILES: Record<string, EngineProfile> = {
+  'anadol-a1': anadolA1,
+  'dogan-slx': doganSlx,
+  'palio-cup': palioCup,
+};
+
+export function getEngineProfile(id: string): EngineProfile {
+  return ENGINE_PROFILES[id] ?? doganSlx;
+}
+
+export function cloneProfile(p: EngineProfile): EngineProfile {
+  return {
+    ...p,
+    resonances: [
+      { ...p.resonances[0] },
+      { ...p.resonances[1] },
+      { ...p.resonances[2] },
+      { ...p.resonances[3] },
+    ],
+  };
+}

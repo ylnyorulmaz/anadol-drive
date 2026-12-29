@@ -1,0 +1,39 @@
+# Anadolu Test Pisti
+
+Tarayıcıda klasik araba sürüşü: Vite + TypeScript + Three.js + Rapier.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # dist/
+```
+
+| Tuş | İşlev |
+| --- | --- |
+| W A S D / oklar | Sür (S: fren; otomatikte dururken geri vites) |
+| Space | El freni |
+| E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
+| M | Otomatik / manuel şanzıman |
+| 1 / 2 / 3 | Anadol A1, Doğan SLX, Palio Cup |
+| T | Rakipleri aç / kapat (kapalıyken serbest sürüş) |
+| Enter | Yeniden yarış |
+| R | Arabayı yola düzgün koy |
+| C | Kamera: Takip, Kaput, Kokpit |
+
+## Nerede ne var
+
+- `src/carsConfig.ts`: bütün araç ayarları. Yeni araç eklemek için listeye bir `CarConfig` ekle.
+- `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD.
+- `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.
+- `src/race/Race.ts`: tur sayısı, rakip listesi ve zorluk (`RACE`). `AiDriver.ts`: rakip sürücü.
+- `src/vehicle/CarModel.ts`: GLB yükleme, ölçekleme, tekerlek ve direksiyon bağlantısı.
+- `src/vehicle/wheelFinder.ts`: tekerlekleri isimden bulur. `meshSplitter.ts`: tek parça mesh'ten ayırır.
+- `src/vehicle/cupWheels.ts`: Palio'nun prosedürel jantları. `tempWheels.ts`: geçici tekerlekler (`?tempWheels` ile denenir).
+- `src/world/track.ts`: pistin kontrol noktaları ve geometrisi. `sky.ts`: güneş açısı ve ışık.
+
+## Model kaynakları
+
+- DOGAN SLX by Filcomet, CC-BY 4.0: https://sketchfab.com/3d-models/dogan-slx-28f27606bd864611aaaa9dab90ba0ae7
+- Fiat Palio 1997 by Fall0X / allydevs0, CC-BY 4.0: https://sketchfab.com/3d-models/fiat-palio-1997-8a3e71d4b4234110b59b09ef663e9448
+  (GLB içindeki yazar bilgisi: allydevs0)
+- Anadol A1 (1966): zip içinde lisans bilgisi yoktu.

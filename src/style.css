@@ -1,0 +1,69 @@
+:root { --panel: rgb(32 22 18 / .66); --ink: #fff6e6; --amber: #f2a23a; --dark: #2a1d17; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #d9b48a; }
+body, button { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+#view { display: block; width: 100vw; height: 100vh; }
+[hidden] { display: none !important; }
+#hud.showcase { visibility: hidden; opacity: 0; pointer-events: none; }
+
+#loading {
+  position: fixed; inset: 0; display: grid; place-items: center; background: var(--dark);
+  font-size: 18px; transition: opacity .6s; padding: 24px; text-align: center;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+
+/* Düğmeler */
+button { border: 0; border-radius: 8px; background: var(--panel); font-size: 14px; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255 246 230 / .16); font: inherit; font-size: 12px; text-align: center; box-sizing: border-box; }
+#menu { position: fixed; top: 20px; right: 24px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; }
+#garage { display: flex; gap: 6px; }
+#menu button { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; }
+#menu button:hover { background: rgb(32 22 18 / .85); }
+#menu button[aria-pressed="true"] { background: var(--amber); color: var(--dark); font-weight: 600; }
+#menu [aria-pressed="true"] kbd { background: rgb(42 29 23 / .18); }
+
+/* Devir + hız + vites */
+#gauge { position: fixed; right: 24px; bottom: 24px; width: 188px; height: 188px; text-align: center; border-radius: 50%; background: var(--panel); }
+#gauge svg { position: absolute; inset: 0; }
+#gauge path { fill: none; stroke-width: 5; }
+#gauge .track { stroke: rgb(255 246 230 / .2); }
+#gauge .red { stroke: #d2361f; }
+#gauge .fill { stroke: var(--amber); stroke-dasharray: 0 200; }
+#gauge.shift .fill { stroke: #ff5a3c; }
+#gear { margin-top: 24px; font-size: 26px; line-height: 1; font-weight: 700; color: var(--amber); }
+#gauge.shift #gear { color: #ff7a5e; }
+#speed { margin-top: 4px; font-size: 54px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+#unit { font-size: 13px; opacity: .8; }
+#gearbox { position: relative; margin-top: 8px; padding: 4px 10px; font-size: 13px; background: rgb(255 246 230 / .14); }
+#gearbox:hover { background: rgb(255 246 230 / .26); }
+#camera { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 12px; opacity: .85; }
+
+/* Yarış */
+#race { position: fixed; left: 24px; top: 20px; display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-radius: 10px; background: var(--panel); }
+.place { display: flex; align-items: baseline; gap: 6px; font-weight: 700; }
+#place { font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; }
+#field { font-size: 18px; opacity: .75; }
+#race dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 14px; }
+#race dt { opacity: .75; }
+#race dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 52px; }
+#count { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 96px; font-weight: 700; line-height: 1; text-shadow: 0 2px 18px rgb(42 29 23 / .6); pointer-events: none; }
+
+#results { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, 90vw); padding: 22px 24px; box-sizing: border-box; border-radius: 12px; background: rgb(32 22 18 / .9); }
+#results h2 { margin: 0 0 12px; font-size: 30px; }
+#table { list-style: none; margin: 0 0 18px; padding: 0; font-variant-numeric: tabular-nums; }
+#table li { display: grid; grid-template-columns: 26px 1fr auto; padding: 5px 8px; border-radius: 6px; }
+#table .me { background: var(--amber); color: var(--dark); font-weight: 600; }
+#again { width: 100%; padding: 11px; font-size: 15px; font-weight: 600; background: var(--amber); color: var(--dark); }
+#again kbd { background: rgb(42 29 23 / .18); margin-left: 6px; }
+
+#corner { position: fixed; left: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+#help { padding: 8px 14px; border-radius: 8px; background: var(--panel); font-size: 14px; line-height: 1.6; transition: opacity .8s; }
+#help.hide { opacity: 0; }
+#credits { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 5px 10px; border-radius: 8px; background: rgb(32 22 18 / .45); font-size: 12px; }
+#credits a { color: inherit; text-decoration: none; }
+#credits a:hover { text-decoration: underline; }
+
+@media (max-width: 900px) {
+  #menu { top: 112px; }
+  #corner { right: 228px; }
+}
