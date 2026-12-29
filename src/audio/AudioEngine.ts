@@ -66,6 +66,7 @@ export class AudioEngine {
 
   private _enabled = true;
   private _panelSolo = false;
+  private _paused = false;
   private _activeNodes = 0;
 
   private readonly counter: NodeCounter = {
@@ -89,6 +90,7 @@ export class AudioEngine {
 
     addEventListener('keydown', this.unlockHandler, { passive: true });
     addEventListener('pointerdown', this.unlockHandler, { passive: true });
+    addEventListener('pointerup', this.unlockHandler, { passive: true }); // dokunuşta sesin izni parmak kalkınca verilir
     document.addEventListener('visibilitychange', this.visibilityHandler);
   }
 
@@ -113,6 +115,13 @@ export class AudioEngine {
   /** ?sounds geliştirme paneli çalarken oyun sesini geçici sustur */
   setPanelSolo(active: boolean) {
     this._panelSolo = active;
+    this.applyMasterGain();
+  }
+
+  /** Oyun menüdeyken sustur */
+  setPaused(on: boolean) {
+    if (this._paused === on) return;
+    this._paused = on;
     this.applyMasterGain();
   }
 
@@ -226,6 +235,7 @@ export class AudioEngine {
 
       removeEventListener('keydown', this.unlockHandler);
       removeEventListener('pointerdown', this.unlockHandler);
+      removeEventListener('pointerup', this.unlockHandler);
     } catch (err) {
       this.failed = true;
       console.warn('[AudioEngine] Ses başlatılamadı, oyun sessiz devam edecek:', err);
@@ -233,7 +243,7 @@ export class AudioEngine {
   }
 
   private targetMasterLevel(): number {
-    return this._enabled && !this._panelSolo && !document.hidden ? 0.88 : 0;
+    return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.88 : 0;
   }
 
   private applyMasterGain() {
@@ -254,7 +264,7 @@ export class AudioEngine {
       void this.ctx.suspend();
     } else if (this._enabled && !this._panelSolo) {
       void this.ctx.resume();
-      this.masterGain.gain.setTargetAtTime(0.88, now, 0.04);
+      this.masterGain.gain.setTargetAtTime(this.targetMasterLevel(), now, 0.04);
     }
   }
 
@@ -562,6 +572,7 @@ export class AudioEngine {
   dispose() {
     removeEventListener('keydown', this.unlockHandler);
     removeEventListener('pointerdown', this.unlockHandler);
+    removeEventListener('pointerup', this.unlockHandler);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
     this.clearRivals();
     this.playerVoice?.dispose();

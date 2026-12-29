@@ -1,3 +1,4 @@
+import type { TouchPad } from './touch';
 import type { DriveInput } from './vehicle/CarPhysics';
 
 const DRIVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
@@ -21,11 +22,13 @@ export interface Actions {
   car: (index: number) => void;
   shift: (dir: 1 | -1) => void;
   toggleGearbox: () => void;
-  toggleRivals: () => void;
   toggleSound: () => void;
   toggleShowcase: () => void;
-  exitShowcase: () => void;
-  restart: () => void;
+  /** Esc: önce vitrinden çıkar, değilse duraklatır */
+  escape: () => void;
+  pause: () => void;
+  /** Menü açıksa tuşu o alır ve true döner */
+  menuKey: (e: KeyboardEvent) => boolean;
 }
 
 export class Input {
@@ -39,22 +42,22 @@ export class Input {
   private dragY = 0;
   private wheelDelta = 0;
 
-  constructor(actions: Actions, canvas: HTMLCanvasElement) {
+  constructor(actions: Actions, canvas: HTMLCanvasElement, private touch: TouchPad) {
     const once: Record<string, () => void> = {
       KeyR: actions.reset,
       KeyC: actions.camera,
       KeyE: () => actions.shift(1),
       KeyQ: () => actions.shift(-1),
       KeyM: actions.toggleGearbox,
-      KeyT: actions.toggleRivals,
       KeyN: actions.toggleSound,
       KeyF: actions.toggleShowcase,
-      Escape: actions.exitShowcase,
-      Enter: actions.restart,
+      Escape: actions.escape,
+      KeyP: actions.pause,
     };
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return; // tarayıcı kısayolları
-      if (DRIVE_KEYS.includes(e.code) || e.code === 'Enter') e.preventDefault();
+      if (actions.menuKey(e)) return;
+      if (DRIVE_KEYS.includes(e.code)) e.preventDefault();
       if (!e.repeat) {
         once[e.code]?.();
         const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
@@ -93,19 +96,24 @@ export class Input {
     }, { passive: false });
 
     // Pencere odağı kaybolunca tuşlar ve fare sürükleme takılı kalmasın
-    addEventListener('blur', () => {
-      this.keys.clear();
-      this.dragging = false;
-      this.dragPointerId = null;
-      this.dragX = 0;
-      this.dragY = 0;
-      this.wheelDelta = 0;
-    });
+    addEventListener('blur', () => this.release());
+  }
+
+  /** Basılı tuşları ve fareyi bırakılmış sayar (odak kaybı, menü açılışı) */
+  release() {
+    this.keys.clear();
+    this.touch.release();
+    this.smooth.throttle = this.smooth.brake = 0;
+    this.dragging = false;
+    this.dragPointerId = null;
+    this.dragX = 0;
+    this.dragY = 0;
+    this.wheelDelta = 0;
   }
 
   /** Klavyenin aç/kapa sinyalini pedal gibi yumuşatır. */
   read(dt: number): DriveInput {
-    const k = (...codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0);
+    const k = (...codes: string[]) => (codes.some((c) => this.keys.has(c) || this.touch.down.has(c)) ? 1 : 0);
     const ease = (cur: number, target: number) => cur + Math.max(-dt * 8, Math.min(dt * 5, target - cur));
     this.smooth.throttle = ease(this.smooth.throttle, k('KeyW', 'ArrowUp'));
     this.smooth.brake = ease(this.smooth.brake, k('KeyS', 'ArrowDown'));

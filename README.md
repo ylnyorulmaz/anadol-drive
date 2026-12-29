@@ -15,18 +15,22 @@ npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
 | Space | El freni |
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
-| 1 / 2 / 3 | Anadol A1, Doğan SLX, Palio Cup |
-| T | Rakipleri aç / kapat (kapalıyken serbest sürüş) |
-| Enter | Yeniden yarış |
+| Esc / P | Menü: devam et, yeni yarış, baştan başla, ayarlar |
+| 1 / 2 / 3 | Anadol A1, Doğan SLX, Palio Cup (yalnız serbest sürüşte; yarışta araba değişmez) |
 | R | Arabayı yola düzgün koy |
+| N | Ses |
 | C | Kamera: Takip, Kaput, Kokpit |
+
+Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, üstte "Yola dön" ve "Menü".
 
 ## Nerede ne var
 
 - `src/carsConfig.ts`: bütün araç ayarları. Yeni araç eklemek için listeye bir `CarConfig` ekle.
 - `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD.
 - `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.
-- `src/race/Race.ts`: tur sayısı, rakip listesi ve zorluk (`RACE`). `AiDriver.ts`: rakip sürücü.
+- `src/touch.ts`: telefon tuşları.
+- `src/menu.ts`: ana menü, duraklatma, yeni yarış, ayarlar, sonuç ekranı. `src/settings.ts`: tarayıcıda saklanan tercihler.
+- `src/race/Race.ts`: varsayılan tur sayısı, rakip listesi ve zorluk (`RACE`). `AiDriver.ts`: rakip sürücü.
 - `src/vehicle/CarModel.ts`: GLB yükleme, ölçekleme, tekerlek ve direksiyon bağlantısı.
 - `src/vehicle/wheelFinder.ts`: tekerlekleri isimden bulur. `meshSplitter.ts`: tek parça mesh'ten ayırır.
 - `src/vehicle/cupWheels.ts`: Palio'nun prosedürel jantları. `tempWheels.ts`: geçici tekerlekler (`?tempWheels` ile denenir).

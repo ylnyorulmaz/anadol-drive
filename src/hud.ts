@@ -1,10 +1,9 @@
 import type { Race } from './race/Race';
-import { RACE } from './race/Race';
 import type { CarPhysics } from './vehicle/CarPhysics';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 
-const clock = (t: number) => {
+export const clock = (t: number) => {
   if (!Number.isFinite(t)) return '–';
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
@@ -18,9 +17,9 @@ const text = (el: HTMLElement, value: string) => {
 export interface HudActions {
   car: (index: number) => void;
   toggleGearbox: () => void;
-  toggleRivals: () => void;
   toggleSound: () => void;
-  restart: () => void;
+  pause: () => void;
+  reset: () => void;
 }
 
 export class Hud {
@@ -31,9 +30,7 @@ export class Hud {
   private needle = document.querySelector('#gauge .fill') as SVGPathElement;
   private redline = document.querySelector('#gauge .red') as SVGPathElement;
   private countEl = $('#count');
-  private results = $('#results');
   private carButtons: HTMLButtonElement[] = [];
-  private shownResult: string | null = null;
 
   constructor(actions: HudActions, cars: string[]) {
     const on = (el: HTMLElement, fn: () => void) =>
@@ -50,9 +47,9 @@ export class Hud {
       return b;
     });
     on(this.gearbox, actions.toggleGearbox);
-    on($('#rivals'), actions.toggleRivals);
     on($('#sound'), actions.toggleSound);
-    on($('#again'), actions.restart);
+    on($('#pause'), actions.pause);
+    on($('#reset'), actions.reset);
   }
 
   setCar(index: number, limit: number) {
@@ -63,22 +60,28 @@ export class Hud {
   }
 
   setCredits(credits: { text: string; url: string }[]) {
-    $('#credits').replaceChildren('Credits:', ...credits.map(({ text, url }) =>
-      Object.assign(document.createElement('a'), { textContent: text, href: url, target: '_blank', rel: 'noopener' })));
+    document.querySelectorAll('.credits').forEach((el) => el.replaceChildren('Credits:', ...credits.map(({ text, url }) =>
+      Object.assign(document.createElement('a'), { textContent: text, href: url, target: '_blank', rel: 'noopener' }))));
   }
 
-  show() {
-    $('#hud').hidden = false;
+  /** Yükleme bitti */
+  ready() {
     $('#loading').classList.add('done');
+  }
+
+  /** Göstergeler yalnızca sürüş varken görünür */
+  show(on: boolean) {
+    $('#hud').hidden = !on;
   }
 
   setCamera(name: string) {
     text($('#camera'), name);
   }
 
-  setRivals(on: boolean) {
-    $('#rivals').setAttribute('aria-pressed', String(on));
+  /** Yarışta tablo görünür, araba değiştirme düğmeleri gizlenir */
+  setRacing(on: boolean) {
     $('#race').hidden = !on;
+    $('#garage').hidden = on;
   }
 
   setSound(on: boolean) {
@@ -102,36 +105,14 @@ export class Hud {
   updateRace(race: Race | null) {
     const waiting = race?.state === 'countdown', justStarted = race?.state === 'running' && race.time < 1;
     text(this.countEl, waiting ? String(Math.ceil(-race.time)) : justStarted ? 'Bas gaza!' : '');
-    if (!race || race.state !== 'finished') {
-      this.results.hidden = true;
-      this.shownResult = null;
-    }
     if (!race) return;
 
     const order = race.standings(), me = race.player;
     text($('#place'), String(order.indexOf(me) + 1));
     text($('#field'), `/ ${order.length}`);
-    text($('#lap'), `${Math.min(RACE.laps, Math.max(1, race.lapOf(me)))} / ${RACE.laps}`);
+    text($('#lap'), `${Math.min(race.laps, Math.max(1, race.lapOf(me)))} / ${race.laps}`);
     text($('#time'), clock(Math.max(0, (me.finish ?? race.time) - (me.finish === null ? me.lapStart : 0))));
     text($('#best'), clock(me.bestLap));
-
-    if (race.state === 'finished') {
-      const rows = order.map((r) => `${r.name}|${r.finish === null ? 'yolda' : clock(r.finish)}`);
-      const key = rows.join();
-      if (key === this.shownResult) return;
-      this.shownResult = key;
-      const place = order.indexOf(me) + 1;
-      text($('#verdict'), place === 1 ? 'Kazandın' : `${place}. oldun`);
-      $('#table').replaceChildren(...order.map((r, i) => {
-        const li = document.createElement('li');
-        if (r === me) li.className = 'me';
-        for (const cell of [`${i + 1}`, r.name, r.finish === null ? 'yolda' : clock(r.finish)]) {
-          li.append(Object.assign(document.createElement('span'), { textContent: cell }));
-        }
-        return li;
-      }));
-      this.results.hidden = false;
-    }
   }
 }
 

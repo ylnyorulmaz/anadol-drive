@@ -2,7 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Anadolu Test Pisti</title>
     <link rel="icon" href="data:," />
   </head>
@@ -20,24 +20,19 @@
 
       <div id="menu">
         <div id="garage" role="group" aria-label="Araç seç"></div>
-        <button id="rivals" type="button"><kbd>T</kbd>Rakipler</button>
         <button id="sound" type="button" aria-pressed="true"><kbd>N</kbd>Ses</button>
+        <button id="reset" type="button">Yola dön</button>
+        <button id="pause" type="button"><kbd>Esc</kbd>Menü</button>
       </div>
 
       <div id="count" aria-live="polite"></div>
 
-      <div id="results" hidden>
-        <h2 id="verdict"></h2>
-        <ol id="table"></ol>
-        <button id="again" type="button">Yeniden yarış <kbd>Enter</kbd></button>
-      </div>
-
       <div id="corner">
         <div id="help">
           <b>W A S D</b> / <b>oklar</b> sür · <b>Space</b> el freni · <b>E</b> vites büyüt · <b>Q</b> küçült · <b>M</b> otomatik / manuel<br />
-          <b>C</b> kamera · <b>Z X V</b> etrafa bak · <b>F</b> vitrin · <b>R</b> düzelt · <b>1 2 3</b> araç · <b>T</b> rakipler · <b>N</b> ses · <b>Enter</b> yeniden yarış
+          <b>C</b> kamera · <b>Z X V</b> etrafa bak · <b>F</b> vitrin · <b>R</b> yola dön · <b>N</b> ses · <b>Esc</b> menü
         </div>
-        <div id="credits"></div>
+        <div class="credits"></div>
       </div>
 
       <div id="gauge">
@@ -52,6 +47,78 @@
         <button id="gearbox" type="button" title="Otomatik / manuel (M)"></button>
         <div id="camera"></div>
       </div>
+
+      <div id="touch">
+        <div class="pad">
+          <div data-key="KeyA" role="button" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></div>
+          <div data-key="KeyD" role="button" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></div>
+        </div>
+        <div class="pad">
+          <div data-key="KeyS" role="button">Fren</div>
+          <div data-key="KeyW" role="button" class="gas">Gaz</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="screens" hidden>
+      <section data-screen="main" class="panel" aria-labelledby="m-title">
+        <h1 id="m-title">Anadolu Test Pisti</h1>
+        <button id="m-resume" type="button">Devam et</button>
+        <button id="m-new" type="button">Yeni yarış</button>
+        <button id="m-restart" type="button">Baştan başla</button>
+        <button id="m-settings" type="button">Ayarlar</button>
+        <button id="m-controls" type="button">Kontroller</button>
+        <p class="hint"><kbd>↑</kbd> <kbd>↓</kbd> gez <kbd>Enter</kbd> seç</p>
+        <div class="credits"></div>
+      </section>
+
+      <section data-screen="race" class="panel wide" aria-labelledby="race-title" hidden>
+        <h1 id="race-title">Yeni yarış</h1>
+        <div id="cards" role="radiogroup" aria-label="Araba"></div>
+        <p id="blurb"></p>
+        <button id="o-rivals" class="option" type="button"><span>Rakipler</span><span class="value"></span></button>
+        <button id="o-laps" class="option" type="button"><span>Tur</span><span class="value"></span></button>
+        <button id="m-start" class="primary" type="button">Başla</button>
+        <button class="back" type="button">Geri</button>
+        <p class="hint"><kbd>←</kbd> <kbd>→</kbd> araba seç <kbd>Enter</kbd> başla <kbd>Esc</kbd> geri</p>
+      </section>
+
+      <section data-screen="settings" class="panel" aria-labelledby="settings-title" hidden>
+        <h1 id="settings-title">Ayarlar</h1>
+        <button id="o-sound" class="option" type="button"><span>Ses</span><span class="value"></span></button>
+        <button id="o-gearbox" class="option" type="button"><span>Vites</span><span class="value"></span></button>
+        <button id="o-camera" class="option" type="button"><span>Kamera</span><span class="value"></span></button>
+        <button class="back" type="button">Geri</button>
+        <p class="hint"><kbd>←</kbd> <kbd>→</kbd> değiştir <kbd>Esc</kbd> geri</p>
+      </section>
+
+      <section data-screen="controls" class="panel" aria-labelledby="controls-title" hidden>
+        <h1 id="controls-title">Kontroller</h1>
+        <p class="touch-help">Solda direksiyon, sağda gaz ve fren. Dururken fren geri gider. Takılırsan “Yola dön”e bas.</p>
+        <dl id="keys">
+          <dt>W A S D / oklar</dt><dd>Sür, fren, geri</dd>
+          <dt>Space</dt><dd>El freni</dd>
+          <dt>E / Q</dt><dd>Vites büyüt / küçült</dd>
+          <dt>M</dt><dd>Otomatik / manuel</dd>
+          <dt>R</dt><dd>Yola dön</dd>
+          <dt>C</dt><dd>Kamera</dd>
+          <dt>Z X V / fare</dt><dd>Etrafa bak</dd>
+          <dt>F</dt><dd>Vitrin</dd>
+          <dt>1 2 3</dt><dd>Araba (serbest sürüşte)</dd>
+          <dt>N</dt><dd>Ses</dd>
+          <dt>Esc / P</dt><dd>Menü</dd>
+        </dl>
+        <button class="back" type="button">Geri</button>
+      </section>
+
+      <section data-screen="results" class="panel" aria-labelledby="verdict" hidden>
+        <h1 id="verdict"></h1>
+        <p id="my-best"></p>
+        <ol id="table"></ol>
+        <button id="again" class="primary" type="button">Yeniden yarış</button>
+        <button id="r-new" type="button">Yeni yarış</button>
+        <button id="r-menu" type="button">Ana menü</button>
+      </section>
     </div>
     <div id="loading">Yükleniyor…</div>
     <script type="module" src="/src/main.ts"></script>

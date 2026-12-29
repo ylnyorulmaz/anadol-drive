@@ -38,8 +38,13 @@ export class Race {
   time = -RACE.countdown;
   readonly racers: Racer[];
   readonly player: Racer;
+  /** Bitişten sonra oyuncunun arabasını sakince sürer, sonuç ekranı arkasında araba başıboş kalmaz */
+  private cooldown: AiDriver | null = null;
 
-  constructor(private track: Track, lineDistance: number, ramps: { s: number; offset: number }[], player: Car, rivals: Car[]) {
+  constructor(
+    private track: Track, lineDistance: number, private ramps: { s: number; offset: number }[],
+    player: Car, rivals: Car[], readonly laps = RACE.laps,
+  ) {
     const cars = [...rivals, player]; // oyuncu gridin sonunda başlar
     this.racers = cars.map((car, i) => {
       const s = lineDistance - 6 - i * 6.5, offset = i % 2 ? -2.1 : 2.1;
@@ -72,15 +77,16 @@ export class Race {
         r.car.physics.step(HOLD);
         continue;
       }
-      if (!r.ai) {
+      const driver = r.ai ?? this.cooldown;
+      if (!driver) {
         r.car.physics.step(playerInput);
         continue;
       }
       const lead = clamp((r.progress - this.player.progress) / 150, -1, 1);
       const pace = 1 - lead * RACE.catchUp;
       const others = this.racers.filter((o) => o !== r).map((o) => ({ car: o.car.physics, at: o.at }));
-      r.car.physics.step(r.ai.drive(r.car.physics, r.at, others, pace, PHYSICS_DT));
-      if (r.ai.needsRescue(r.car.physics, r.at, PHYSICS_DT) || r.car.y < -40) {
+      r.car.physics.step(driver.drive(r.car.physics, r.at, others, pace, PHYSICS_DT));
+      if (driver.needsRescue(r.car.physics, r.at, PHYSICS_DT) || r.car.y < -40) {
         const s = this.track.at(r.at.index);
         if (this.isClear(s.p, r)) r.car.teleport(s.p, s.t);
       }
@@ -102,9 +108,13 @@ export class Race {
       if (this.lapOf(r) > before && before > 0 && r.finish === null) {
         r.bestLap = Math.min(r.bestLap, this.time - r.lapStart);
         r.lapStart = this.time;
-        if (before === RACE.laps) {
+        if (before === this.laps) {
           r.finish = this.time;
-          if (r === this.player) this.state = 'finished';
+          if (r === this.player) {
+            this.state = 'finished';
+            this.cooldown = new AiDriver(this.track, this.ramps, 0.55, 0, at.offset);
+            r.car.physics.drivetrain.mode = 'auto';
+          }
         }
       }
     }
