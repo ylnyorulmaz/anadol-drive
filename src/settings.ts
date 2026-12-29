@@ -7,12 +7,20 @@ export interface Settings {
   gearbox: 'auto' | 'manual';
   /** CAMERA_NAMES sırası */
   camera: number;
+  /** Araba kimliği -> seçilen boya; kaydı yoksa fabrika rengi */
+  colors: Record<string, number>;
 }
 
 export const LAP_CHOICES = [1, 2, 3, 5];
 
+/** Hazır boyalar. Yanında istenen her rengi seçtiren bir düğme de var. */
+export const PAINTS: [string, number][] = [
+  ['Beyaz', 0xf2f0e9], ['Krem', 0xe3cf9f], ['Sarı', 0xf0b400], ['Turuncu', 0xdd5a12], ['Kırmızı', 0xc4161c], ['Bordo', 0x5c0f1c],
+  ['Yeşil', 0x1f5c36], ['Turkuaz', 0x2f9c95], ['Mavi', 0x2463b8], ['Lacivert', 0x14264f], ['Gri', 0x8b9196], ['Siyah', 0x15161a],
+];
+
 const STORAGE_KEY = 'anadol-drive.settings';
-const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, gearbox: 'auto', camera: 0 };
+const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, gearbox: 'auto', camera: 0, colors: {} };
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
   const s = { ...DEFAULTS };
@@ -28,6 +36,7 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
     rivals: s.rivals !== false,
     gearbox: s.gearbox === 'manual' ? 'manual' : 'auto',
     camera: index(s.camera, cameraCount),
+    colors: Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, c]) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)),
   };
 }
 

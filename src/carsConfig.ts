@@ -1,3 +1,5 @@
+import type { PaintConfig } from './vehicle/repaint';
+
 /** Araç ayarları. SI birimleri: metre, kg, saniye, Newton, radyan. Araç ekseni: +Z ileri, +X sol, +Y yukarı. */
 
 type Vec3 = [number, number, number];
@@ -27,8 +29,8 @@ export interface CarConfig {
     glossyMaterials?: RegExp;
     /** Tekerleksiz modele prosedürel Cup tekerlekleri. Z değerleri gövdenin ortasına göre (m) */
     cupWheels?: { frontZ: number; rearZ: number; halfTrack: number; radius: number; width: number; rimInches: number; spokes: number };
-    /** Rakiplerin boyanacağı malzemeler. `lampBox`: aynı dokuyu paylaşan ama boyanmayacak stoplar (araç ekseni, x = orta çizgiden uzaklık) */
-    paint: { materials: RegExp; lampBox?: { min: Vec3; max: Vec3 } };
+    /** Oyuncunun ve rakiplerin boyanacağı malzemeler */
+    paint: PaintConfig;
     /** Camları opak boyanmış modelde cam bölgeleri: doku pikseli cinsinden çokgenler */
     paintedGlass?: { textureSize: number; polygons: [number, number][][] };
   };
@@ -100,6 +102,8 @@ export interface CarConfig {
     /** Klavyeden direksiyon çevirme / toplama hızı (1/s) */
     turnRate: number;
     returnRate: number;
+    /** Hidrolik yok: dururken direksiyon hızının kalan payı. Araba hızlandıkça hafifler; 1 = hidrolikli gibi */
+    parkingRate: number;
     /** Kayarken otomatik kontra desteği: 0 = kapalı */
     counterSteer: number;
     /** Bu kayma açısından (rad) sonra spin atmayı frenler */
@@ -107,6 +111,16 @@ export interface CarConfig {
     /** Direksiyon simidi / tekerlek açısı oranı */
     wheelRatio: number;
   };
+
+  /** Zangırdama: bu hızda (km/h) başlar, `full` hızında en kuvvetli hâlini alır */
+  shake: { from: number; full: number };
+
+  /**
+   * Takla: `from` km/h üstünde yanal yük `minG`'yi aşarak hızla sağdan sola geçerse gövde salınıma girer.
+   * Bir çok sert (`hardG`) ya da art arda iki sert geçiş dengeyi koparır; `lift` o anda gövdeyi deviren
+   * ek momenttir. Tek yöne viraj, ne kadar sert olursa olsun, yetmez.
+   */
+  rollover: { from: number; minG: number; hardG: number; lift: number };
 
   cameras: {
     chase: { distance: number; height: number };
@@ -126,7 +140,7 @@ const anadolA1: CarConfig = {
   blurb: 'Sakin ve yumuşak, ne yapacağı belli.',
   modelPath: 'models/anadol-a1.glb',
   drivetrain: 'RWD',
-  model: { forward: '-x', paint: { materials: /paint_anadol/i } },
+  model: { forward: '-x', paint: { materials: /paint_anadol/i, factory: 0xb5191d } },
 
   mass: 920,
   comHeight: 0.52,
@@ -148,7 +162,9 @@ const anadolA1: CarConfig = {
   gearbox: { ratios: [3.54, 2.39, 1.41, 1], reverse: 3.96, final: 4.13, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
   brakes: { force: 7000, biasFront: 0.62, handbrake: 5200 },
   resistance: { drag: 0.52, rolling: 135, grass: 900 },
-  steering: { maxAngle: 0.58, turnRate: 4.5, returnRate: 6.5, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
+  steering: { maxAngle: 0.58, turnRate: 3.6, returnRate: 5.5, parkingRate: 0.35, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
+  shake: { from: 105, full: 135 },
+  rollover: { from: 80, minG: 0.5, hardG: 0.75, lift: 2 },
   cameras: {
     chase: { distance: 5.4, height: 1.95 },
     hood: { eye: [0, 1.16, 0.72], look: [0, 0.95, 12], fov: 66 },
@@ -175,7 +191,7 @@ const doganSlx: CarConfig = {
     forward: '+z',
     length: 4.31,
     steeringBox: { min: [0.2, 0.55, 0.28], max: [0.6, 0.93, 0.46], tilt: 0.35 },
-    paint: { materials: /lambert2SG/, lampBox: { min: [0.3, 0.45, -2.6], max: [0.8, 0.605, -1.9] } },
+    paint: { materials: /lambert2SG/, factory: 0x86112d, lampBox: { min: [0.3, 0.45, -2.6], max: [0.8, 0.605, -1.9] } },
     paintedGlass: {
       textureSize: 2048,
       polygons: [
@@ -207,8 +223,10 @@ const doganSlx: CarConfig = {
   },
   gearbox: { ratios: [3.612, 2.045, 1.357, 1, 0.87], reverse: 3.244, final: 3.9, efficiency: 0.9, shiftTime: 0.3, maxReverseSpeed: 9 },
   brakes: { force: 7800, biasFront: 0.62, handbrake: 5600 },
-  resistance: { drag: 0.415, rolling: 140, grass: 900 },
-  steering: { maxAngle: 0.62, turnRate: 5.2, returnRate: 7.2, counterSteer: 0.65, maxDriftAngle: 0.6, wheelRatio: 7 },
+  resistance: { drag: 0.66, rolling: 140, grass: 900 },
+  steering: { maxAngle: 0.62, turnRate: 4.2, returnRate: 6.2, parkingRate: 0.35, counterSteer: 0.65, maxDriftAngle: 0.6, wheelRatio: 7 },
+  shake: { from: 118, full: 145 },
+  rollover: { from: 90, minG: 0.5, hardG: 0.85, lift: 2 },
   cameras: {
     chase: { distance: 5.5, height: 1.85 },
     hood: { eye: [0, 1.08, 0.75], look: [0, 0.88, 12], fov: 66 },
@@ -239,7 +257,7 @@ const palioCup: CarConfig = {
     steeringBox: { min: [0.12, 0.66, 0.17], max: [0.54, 1.07, 0.36], tilt: 0.4 },
     glassMaterials: /^(g8m3|g7m2|g6m3|g11m2|g10m3|g3m0)/,
     glossyMaterials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0|g3m)/,
-    paint: { materials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0)/ },
+    paint: { materials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0)/, factory: 0x85ff00 },
     cupWheels: { frontZ: 1.05, rearZ: -1.28, halfTrack: 0.71, radius: 0.298, width: 0.195, rimInches: 15, spokes: 8 },
   },
 
@@ -262,8 +280,10 @@ const palioCup: CarConfig = {
   },
   gearbox: { ratios: [3.545, 2.238, 1.52, 1.156, 0.971], reverse: 3.909, final: 4.077, efficiency: 0.92, shiftTime: 0.16, maxReverseSpeed: 9 },
   brakes: { force: 10000, biasFront: 0.66, handbrake: 5600 },
-  resistance: { drag: 0.5, rolling: 140, grass: 1100 },
-  steering: { maxAngle: 0.54, turnRate: 6.8, returnRate: 8.8, counterSteer: 0.3, maxDriftAngle: 0.7, wheelRatio: 5 },
+  resistance: { drag: 0.86, rolling: 140, grass: 1100 },
+  steering: { maxAngle: 0.54, turnRate: 6.2, returnRate: 8.2, parkingRate: 0.6, counterSteer: 0.3, maxDriftAngle: 0.7, wheelRatio: 5 },
+  shake: { from: 135, full: 175 },
+  rollover: { from: 110, minG: 0.7, hardG: 1.1, lift: 2 },
   cameras: {
     chase: { distance: 5, height: 1.85 },
     hood: { eye: [0, 1.2, 0.85], look: [0, 0.98, 12], fov: 66 },
