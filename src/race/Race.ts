@@ -87,8 +87,8 @@ export class Race {
       const others = this.racers.filter((o) => o !== r).map((o) => ({ car: o.car.physics, at: o.at }));
       r.car.physics.step(driver.drive(r.car.physics, r.at, others, pace, PHYSICS_DT));
       if (driver.needsRescue(r.car.physics, r.at, PHYSICS_DT) || r.car.y < -40) {
-        const s = this.track.at(r.at.index);
-        if (this.isClear(s.p, r)) r.car.teleport(s.p, s.t);
+        const s = this.rescueSpot(r);
+        if (s) r.car.teleport(s.p, s.t);
       }
     }
   }
@@ -128,6 +128,16 @@ export class Race {
   standings(): Racer[] {
     return [...this.racers].sort((a, b) =>
       a.finish !== null || b.finish !== null ? (a.finish ?? Infinity) - (b.finish ?? Infinity) : b.progress - a.progress);
+  }
+
+  /** Yolun ortasında en yakın boş yer. Doluysa önce geriye, sonra ileriye bakar: yan yana kalan iki araba birbirini bekletmesin. */
+  private rescueSpot(r: Racer) {
+    const metres = this.track.length / this.track.samples.length;
+    for (const d of [0, -8, 8, -16, 16, -24, 24]) {
+      const s = this.track.at(r.at.index + Math.round(d / metres));
+      if (this.isClear(s.p, r)) return s;
+    }
+    return null;
   }
 
   private isClear(p: Vector3, self: Racer) {
