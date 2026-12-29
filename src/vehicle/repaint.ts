@@ -1,4 +1,5 @@
 import { Color, Matrix4, type Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { STICKER_MAIN, STICKER_PARS, type StickerUniforms } from './stickers';
 
 type Vec3 = [number, number, number];
 
@@ -20,16 +21,12 @@ export interface PaintConfig {
 export type Painter = (color: number | null) => void;
 
 /**
- * Kaportayı boyanabilir yapar. Dokusuz malzemede rengi değiştirir. Boya dokuya gömülüyse shader'da
- * yalnızca o renkteki pikselleri çevirir; gölgeleri korur, stop lambalarına dokunmaz.
+ * Kaportayı boyanabilir ve sticker yapıştırılabilir yapar. Dokusuz malzemede rengi değiştirir. Boya dokuya
+ * gömülüyse shader'da yalnızca o renkteki pikselleri çevirir; gölgeleri korur, stop lambalarına dokunmaz.
  */
-export function makePaintable(m: MeshStandardMaterial, cfg: PaintConfig, mesh: Mesh, root: Object3D): Painter {
-  if (!m.map) {
-    const factory = m.color.clone();
-    return (color) => { color === null ? m.color.copy(factory) : m.color.set(color); };
-  }
+export function makePaintable(m: MeshStandardMaterial, cfg: PaintConfig, stickers: StickerUniforms, mesh: Mesh, root: Object3D): Painter {
   root.updateMatrixWorld(true);
-  const { lampBox, baked } = cfg;
+  const { lampBox, baked } = cfg, textured = m.map !== null;
   const uniforms = {
     uPaint: { value: new Color() },
     /** 0: fabrika rengi, 1: boyalı */
@@ -39,6 +36,7 @@ export function makePaintable(m: MeshStandardMaterial, cfg: PaintConfig, mesh: M
     uToCar: { value: new Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld) },
     uLampMin: { value: new Vector3(...(lampBox?.min ?? [0, 0, 0])) },
     uLampMax: { value: new Vector3(...(lampBox?.max ?? [0, 0, 0])) },
+    ...stickers,
   };
   // mask: pikselin ne kadarı boya, shade: boyanın o pikseldeki aydınlığı
   const mask = baked
@@ -47,24 +45,42 @@ export function makePaintable(m: MeshStandardMaterial, cfg: PaintConfig, mesh: M
           float shade = max(c.r, max(c.g, c.b)) / max(uBaked.r, max(uBaked.g, uBaked.b));`
     : `float mask = smoothstep(0.18, 0.42, (c.r - max(c.g, c.b)) / max(c.r, 0.001));
           float shade = c.r / 0.32;`;
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCarPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarPos = (uToCar * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint, uBaked, uLampMin, uLampMax;\nuniform float uPainted, uTolerance;\nvarying vec3 vCarPos;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        {
-          vec3 c = diffuseColor.rgb;
+  const apply = textured
+    ? `vec3 c = diffuseColor.rgb;
           ${mask}
           vec3 at = vec3(abs(vCarPos.x), vCarPos.yz); // sağ ve sol stop simetrik
           bool lamp = all(greaterThan(at, uLampMin)) && all(lessThan(at, uLampMax));
-          if (!lamp) diffuseColor.rgb = mix(c, uPaint * min(shade, 1.25), mask * uPainted);
+          vec3 body = stick(mix(c, uPaint * min(shade, 1.25), uPainted), vCarPos);
+          if (!lamp) diffuseColor.rgb = mix(c, body, mask);`
+    : 'diffuseColor.rgb = stick(diffuseColor.rgb, vCarPos);';
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uToCar;\nvarying vec3 vCarPos, vCarNormal;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vCarPos = (uToCar * vec4(position, 1.0)).xyz;
+        vCarNormal = mat3(uToCar) * objectNormal;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform vec3 uPaint, uBaked, uLampMin, uLampMax;
+        uniform float uPainted, uTolerance;
+        varying vec3 vCarPos;
+        ${STICKER_PARS}
+        ${STICKER_MAIN}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          ${apply}
         }`);
   };
-  m.customProgramCacheKey = () => (baked ? 'paint-baked' : 'paint-red');
+  m.customProgramCacheKey = () => (!textured ? 'paint-plain' : baked ? 'paint-baked' : 'paint-red');
+
+  const factory = m.color.clone();
   return (color) => {
+    if (!textured) {
+      if (color === null) m.color.copy(factory);
+      else m.color.set(color);
+      return;
+    }
     uniforms.uPainted.value = color === null ? 0 : 1;
     if (color !== null) uniforms.uPaint.value.set(color);
   };

@@ -8,7 +8,7 @@ import { Hud, showError } from './hud';
 import { Input, type LookInput } from './input';
 import { Menu } from './menu';
 import { Race, RACE } from './race/Race';
-import { loadSettings, saveSettings } from './settings';
+import { loadSettings, PLAIN, saveSettings } from './settings';
 import { TouchPad } from './touch';
 import { Car } from './vehicle/Car';
 import { CarModel } from './vehicle/CarModel';
@@ -47,7 +47,7 @@ async function start() {
     void import('./audio/SoundPanel').then(({ SoundPanel }) => new SoundPanel((active) => audio.setPanelSolo(active)));
   }
   const settings = loadSettings(models.length, CAMERA_NAMES.length);
-  const repaint = () => models.forEach((m) => m.paint(settings.colors[m.cfg.id] ?? null));
+  const repaint = () => models.forEach((m) => m.paint(settings.colors[m.cfg.id] ?? null, settings.stickers[m.cfg.id] ?? PLAIN));
   repaint();
   let car = new Car(physics, models[settings.car], world.offroad);
   const rig = new CameraRig(camera, car.model.cfg.cameras, physics);

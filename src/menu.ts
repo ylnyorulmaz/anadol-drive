@@ -2,7 +2,8 @@ import { CAMERA_NAMES } from './cameras';
 import type { CarConfig } from './carsConfig';
 import { clock } from './hud';
 import type { Race } from './race/Race';
-import { LAP_CHOICES, PAINTS, type Settings } from './settings';
+import { LAP_CHOICES, PAINTS, PLAIN, type Settings } from './settings';
+import { NUMBERS, STRIPES } from './vehicle/stickers';
 
 export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'results';
 
@@ -15,7 +16,7 @@ export interface MenuHost {
   toggleSound: () => void;
   setGearbox: (mode: Settings['gearbox']) => void;
   setCamera: (index: number) => void;
-  /** Renk ayarları değişti: arabaları yeniden boya */
+  /** Renk ya da sticker değişti: arabaları yeniden boya */
   repaint: () => void;
   /** Ekran değişince ya da araç seçilince; null = menü kapandı */
   changed: (screen: Screen | null) => void;
@@ -40,7 +41,7 @@ export class Menu {
   private guardUntil = 0;
   private shownResult = '';
   /** Yeni yarış ekranına girerkenki seçimler; "Geri" bunlara döner */
-  private before: Pick<Settings, 'car' | 'laps' | 'rivals' | 'colors'> | null = null;
+  private before: Pick<Settings, 'car' | 'laps' | 'rivals' | 'colors' | 'stickers'> | null = null;
 
   constructor(private host: MenuHost, private carList: CarConfig[]) {
     this.cards = carList.map((c, i) => {
@@ -77,7 +78,7 @@ export class Menu {
     on('again', () => this.host.start());
     on('r-new', () => this.open('race'));
     on('r-menu', () => this.open('main'));
-    for (const id of ['o-laps', 'o-rivals', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
+    for (const id of ['o-stripe', 'o-number', 'o-laps', 'o-rivals', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
     this.root.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => this.back()));
   }
 
@@ -92,8 +93,8 @@ export class Menu {
       this.guardUntil = performance.now() + RESULTS_GUARD;
     }
     if (screen === 'race') {
-      const { car, laps, rivals, colors } = this.host.settings;
-      this.before = { car, laps, rivals, colors: { ...colors } };
+      const { car, laps, rivals, colors, stickers } = this.host.settings;
+      this.before = { car, laps, rivals, colors: { ...colors }, stickers: { ...stickers } };
     }
     this.stack.push(screen);
     this.show();
@@ -151,6 +152,9 @@ export class Menu {
     mixed.style.background = chosen < 0 ? css(color!) : '';
     this.custom.value = css(color ?? model.paint.factory);
     const value = (id: string, text: string) => { $(`#${id} .value`).textContent = text; };
+    const sticker = s.stickers[id] ?? PLAIN;
+    value('o-stripe', STRIPES[sticker.stripe]);
+    value('o-number', sticker.number ? String(sticker.number) : 'Yok');
     value('o-rivals', s.rivals ? '5 rakip' : 'Yok, serbest sürüş');
     value('o-laps', String(s.laps));
     $('#o-laps').hidden = !s.rivals;
@@ -176,12 +180,22 @@ export class Menu {
 
   private change(id: string, dir: 1 | -1) {
     const { host } = this, s = host.settings;
-    if (id === 'o-laps') s.laps = cycle(LAP_CHOICES, s.laps, dir);
+    if (id === 'o-stripe' || id === 'o-number') this.changeSticker(id, dir);
+    else if (id === 'o-laps') s.laps = cycle(LAP_CHOICES, s.laps, dir);
     else if (id === 'o-rivals') s.rivals = !s.rivals;
     else if (id === 'o-sound') host.toggleSound();
     else if (id === 'o-gearbox') host.setGearbox(s.gearbox === 'auto' ? 'manual' : 'auto');
     else if (id === 'o-camera') host.setCamera((s.camera + dir + CAMERA_NAMES.length) % CAMERA_NAMES.length);
     this.refresh();
+  }
+
+  private changeSticker(id: string, dir: 1 | -1) {
+    const { stickers, car } = this.host.settings, carId = this.carList[car].id;
+    const { stripe, number } = stickers[carId] ?? PLAIN;
+    stickers[carId] = id === 'o-stripe'
+      ? { stripe: (stripe + dir + STRIPES.length) % STRIPES.length, number }
+      : { stripe, number: cycle(NUMBERS, number, dir) };
+    this.host.repaint();
   }
 
   /** Yukarı / aşağı tuşlarının gezdiği duraklar; araç kartları ve renkler birer duraktır */

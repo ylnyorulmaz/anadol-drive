@@ -1,3 +1,5 @@
+import { NUMBERS, type Sticker, STRIPES } from './vehicle/stickers';
+
 /** Menüde seçilen ve sayfa yenilense de kalan tercihler. Ses tercihi AudioEngine'de saklanır. */
 export interface Settings {
   car: number;
@@ -9,7 +11,11 @@ export interface Settings {
   camera: number;
   /** Araba kimliği -> seçilen boya; kaydı yoksa fabrika rengi */
   colors: Record<string, number>;
+  /** Araba kimliği -> sticker'lar; kaydı yoksa sade */
+  stickers: Record<string, Sticker>;
 }
+
+export const PLAIN: Sticker = { stripe: 0, number: 0 };
 
 export const LAP_CHOICES = [1, 2, 3, 5];
 
@@ -20,7 +26,7 @@ export const PAINTS: [string, number][] = [
 ];
 
 const STORAGE_KEY = 'anadol-drive.settings';
-const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, gearbox: 'auto', camera: 0, colors: {} };
+const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
   const s = { ...DEFAULTS };
@@ -37,6 +43,7 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
     gearbox: s.gearbox === 'manual' ? 'manual' : 'auto',
     camera: index(s.camera, cameraCount),
     colors: Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, c]) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)),
+    stickers: Object.fromEntries(Object.entries(s.stickers ?? {}).filter(([, k]) => STRIPES[k?.stripe] && NUMBERS.includes(k.number))),
   };
 }
 
