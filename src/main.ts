@@ -179,6 +179,7 @@ async function start() {
   };
   const menu = new Menu({
     settings, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera, repaint,
+    tick: (chosen) => audio.tick(chosen),
     changed: (screen) => {
       input.release();
       audio.setPaused(screen !== null && screen !== 'results');

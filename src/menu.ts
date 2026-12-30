@@ -12,6 +12,8 @@ export interface MenuHost {
   /** Sürmekte olan yarış ya da serbest sürüş var mı (Devam et / Baştan başla görünsün mü) */
   active: () => boolean;
   sound: () => boolean;
+  /** Menü tıkı: gezinirken false, bir şey seçince true */
+  tick: (chosen: boolean) => void;
   start: () => void;
   toggleSound: () => void;
   setGearbox: (mode: Settings['gearbox']) => void;
@@ -79,6 +81,7 @@ export class Menu {
     on('r-new', () => this.open('race'));
     on('r-menu', () => this.open('main'));
     for (const id of ['o-stripe', 'o-number', 'o-laps', 'o-rivals', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
+    this.root.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) this.host.tick(true); });
     this.root.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => this.back()));
   }
 
@@ -226,17 +229,22 @@ export class Menu {
     if (vertical) {
       const stops = this.stops(), at = stops.indexOf(onCustom ? stops.find((b) => this.swatches.includes(b as HTMLButtonElement))! : focused);
       stops[at < 0 ? 0 : (at + vertical + stops.length) % stops.length]?.focus();
+      this.host.tick(false);
     } else if (horizontal) {
       if (this.cards.includes(focused)) {
         const next = (this.host.settings.car + horizontal + this.cards.length) % this.cards.length;
         this.pickCar(next);
         this.cards[next].focus();
+        this.host.tick(false);
       } else if (onCustom || this.swatches.includes(focused)) {
         // Son durak renk seçicidir; üstüne gelmek rengi değiştirmez, Enter açar
         const next = cycle<HTMLElement>([...this.swatches, this.custom], onCustom ? this.custom : focused, horizontal);
         if (next !== this.custom) next.click();
         next.focus();
-      } else if (focused?.classList.contains('option')) this.change(focused.id, horizontal as 1 | -1);
+      } else if (focused?.classList.contains('option')) {
+        this.change(focused.id, horizontal as 1 | -1);
+        this.host.tick(false);
+      }
     } else if (activate) {
       if (!this.stops().includes(focused)) { // fareyle boşluğa tıklanıp odak kaybolduysa
         e.preventDefault();

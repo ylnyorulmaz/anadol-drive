@@ -33,6 +33,10 @@ export interface EngineProfile {
   pulseDecayMs: number;
   /** Her ateşlemeye eklenen sıcak yanma havası/hırıltı patlaması (0..1) */
   combustNoise: number;
+  /** Supap açılırken çıkan kısa basınç vuruşu (0..4): yüksek = gırtlaktan, dolgun orta ton */
+  pulseEdge: number;
+  /** Bu vuruşun süresi (ms): kısa = parlak/keskin, uzun = koyu/tok */
+  pulseEdgeMs: number;
 
   /** Egzoz boru yansıma gecikmesi (ms): uzun boru = daha tok/derin rezonans */
   exhaustDelayMs: number;
@@ -104,20 +108,22 @@ const anadolA1: EngineProfile = {
 
   irregularity: 1.05,
   pulseAttackMs: 1.15,
-  pulseDecayMs: 7.8,
+  pulseDecayMs: 6.2,
   combustNoise: 0.14,
+  pulseEdge: 3.2,
+  pulseEdgeMs: 0.85,
 
   exhaustDelayMs: 11.4,
   exhaustFeedback: 0.30,
   exhaustDamping: 0.78,
   resonances: [
-    { freq: 85, q: 1.65, gain: 1.25 },
-    { freq: 190, q: 1.6, gain: 0.88 },
-    { freq: 420, q: 1.5, gain: 0.36 },
-    { freq: 760, q: 1.2, gain: 0.0 },
+    { freq: 85, q: 1.5, gain: 0.6 },
+    { freq: 190, q: 1.5, gain: 0.95 },
+    { freq: 420, q: 1.5, gain: 1.05 },
+    { freq: 760, q: 1.2, gain: 0.5 },
   ],
-  exhaustCutoffMin: 340,
-  exhaustCutoffMax: 960,
+  exhaustCutoffMin: 680,
+  exhaustCutoffMax: 1550,
   saturation: 0.95,
 
   intakeLevel: 0.56,
@@ -141,7 +147,7 @@ const anadolA1: EngineProfile = {
   shiftClunkGain: 0.36,
   shiftClunkPitch: 0.85,
 
-  outputGain: 0.54,
+  outputGain: 0.53,
 };
 
 /**
@@ -160,18 +166,20 @@ const doganSlx: EngineProfile = {
   pulseAttackMs: 0.72,
   pulseDecayMs: 5.4,
   combustNoise: 0.28,
+  pulseEdge: 3.0,
+  pulseEdgeMs: 0.6,
 
   exhaustDelayMs: 8.1,
   exhaustFeedback: 0.36,
   exhaustDamping: 0.52,
   resonances: [
-    { freq: 105, q: 1.75, gain: 0.72 },
-    { freq: 240, q: 1.85, gain: 1.38 },
-    { freq: 620, q: 1.85, gain: 1.28 },
-    { freq: 1120, q: 1.6, gain: 0.35 },
+    { freq: 105, q: 1.6, gain: 0.42 },
+    { freq: 240, q: 1.85, gain: 1.1 },
+    { freq: 620, q: 1.85, gain: 1.5 },
+    { freq: 1120, q: 1.6, gain: 0.6 },
   ],
-  exhaustCutoffMin: 560,
-  exhaustCutoffMax: 1950,
+  exhaustCutoffMin: 850,
+  exhaustCutoffMax: 2300,
   saturation: 1.65,
 
   intakeLevel: 0.46,
@@ -195,7 +203,7 @@ const doganSlx: EngineProfile = {
   shiftClunkGain: 0.42,
   shiftClunkPitch: 1.0,
 
-  outputGain: 0.50,
+  outputGain: 0.5,
 };
 
 /**
@@ -215,18 +223,20 @@ const palioCup: EngineProfile = {
   pulseAttackMs: 0.42,
   pulseDecayMs: 3.6,
   combustNoise: 0.42,
+  pulseEdge: 2.2,
+  pulseEdgeMs: 0.4,
 
   exhaustDelayMs: 6.7,
   exhaustFeedback: 0.40,
   exhaustDamping: 0.32,
   resonances: [
-    { freq: 130, q: 1.85, gain: 0.55 },
-    { freq: 340, q: 1.95, gain: 1.12 },
+    { freq: 130, q: 1.85, gain: 0.4 },
+    { freq: 340, q: 1.95, gain: 1.05 },
     { freq: 900, q: 1.95, gain: 1.45 },
-    { freq: 1580, q: 1.8, gain: 0.95 },
+    { freq: 1580, q: 1.8, gain: 0.85 },
   ],
-  exhaustCutoffMin: 860,
-  exhaustCutoffMax: 3050,
+  exhaustCutoffMin: 1050,
+  exhaustCutoffMax: 3000,
   saturation: 2.2,
 
   intakeLevel: 0.86,
@@ -250,7 +260,7 @@ const palioCup: EngineProfile = {
   shiftClunkGain: 0.58,
   shiftClunkPitch: 1.22,
 
-  outputGain: 0.48,
+  outputGain: 0.46,
 };
 
 /**
@@ -267,20 +277,22 @@ const murat131: EngineProfile = {
 
   irregularity: 0.85,
   pulseAttackMs: 0.9,
-  pulseDecayMs: 6.3,
+  pulseDecayMs: 5.6,
   combustNoise: 0.2,
+  pulseEdge: 2.9,
+  pulseEdgeMs: 0.7,
 
   exhaustDelayMs: 9.4,
   exhaustFeedback: 0.33,
   exhaustDamping: 0.64,
   resonances: [
-    { freq: 96, q: 1.7, gain: 0.95 },
-    { freq: 220, q: 1.75, gain: 1.15 },
-    { freq: 540, q: 1.7, gain: 0.82 },
-    { freq: 960, q: 1.4, gain: 0.16 },
+    { freq: 96, q: 1.55, gain: 0.5 },
+    { freq: 220, q: 1.7, gain: 1.02 },
+    { freq: 540, q: 1.7, gain: 1.25 },
+    { freq: 960, q: 1.4, gain: 0.5 },
   ],
-  exhaustCutoffMin: 450,
-  exhaustCutoffMax: 1450,
+  exhaustCutoffMin: 760,
+  exhaustCutoffMax: 1900,
   saturation: 1.25,
 
   intakeLevel: 0.52,
@@ -304,7 +316,7 @@ const murat131: EngineProfile = {
   shiftClunkGain: 0.4,
   shiftClunkPitch: 0.93,
 
-  outputGain: 0.52,
+  outputGain: 0.53,
 };
 
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {

@@ -2,7 +2,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import type { Race } from '../race/Race';
 import type { Car } from '../vehicle/Car';
 import { getEngineProfile } from './engineProfiles';
-import { Effects } from './Effects';
+import { Effects, playNote } from './Effects';
 import { EngineVoice, type NodeCounter } from './EngineVoice';
 import workletUrl from './engine-worklet.js?url';
 
@@ -39,6 +39,8 @@ export interface AudioFrame {
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  /** Menü tıkları: oyun duraklayınca susan ana kazançtan geçmez */
+  private uiGain: GainNode | null = null;
   private warmthNodes: AudioNode[] = [];
   private limiter: DynamicsCompressorNode | null = null;
   private workletReady = false;
@@ -125,6 +127,12 @@ export class AudioEngine {
     this.applyMasterGain();
   }
 
+  /** Menüde gezinme (kısık) ve seçme tıkı */
+  tick(chosen: boolean) {
+    if (!this.ctx || !this.uiGain || this.ctx.state !== 'running' || !this._enabled) return;
+    playNote(this.ctx, this.uiGain, chosen ? 660 : 495, 0, chosen ? 0.12 : 0.07, chosen ? 0.07 : 0.045, this.counter);
+  }
+
   toggle(): boolean {
     this._enabled = !this._enabled;
     this.saveMutePref(this._enabled);
@@ -209,7 +217,7 @@ export class AudioEngine {
 
       // Limiter olarak DynamicsCompressor
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -3;
+      comp.threshold.value = -7;
       comp.knee.value = 6;
       comp.ratio.value = 16;
       comp.attack.value = 0.003;
@@ -220,11 +228,15 @@ export class AudioEngine {
       highShelf.connect(masterLp);
       masterLp.connect(comp);
       comp.connect(ctx.destination);
+      const ui = ctx.createGain();
+      ui.gain.value = this.uiLevel();
+      ui.connect(comp);
       this.warmthNodes = [lowShelf, highShelf, masterLp];
-      this.counter.add(5);
+      this.counter.add(6);
 
       this.ctx = ctx;
       this.masterGain = master;
+      this.uiGain = ui;
       this.limiter = comp;
       this.effects = new Effects(ctx, master, this.counter);
       this.workletReady = true;
@@ -243,7 +255,11 @@ export class AudioEngine {
   }
 
   private targetMasterLevel(): number {
-    return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.88 : 0;
+    return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.7 : 0;
+  }
+
+  private uiLevel(): number {
+    return this._enabled && !this._panelSolo ? 1 : 0;
   }
 
   private applyMasterGain() {
@@ -251,6 +267,7 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     const target = this.targetMasterLevel();
     this.masterGain.gain.setTargetAtTime(target, now, 0.03);
+    this.uiGain?.gain.setTargetAtTime(this.uiLevel(), now, 0.03);
     if (target > 0 && this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
@@ -261,7 +278,8 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     if (document.hidden) {
       this.masterGain.gain.setTargetAtTime(0, now, 0.015);
-      void this.ctx.suspend();
+      // Ses kısıldıktan sonra durdur, yoksa çıt diye kesilir
+      setTimeout(() => { if (document.hidden) void this.ctx?.suspend(); }, 80);
     } else if (this._enabled && !this._panelSolo) {
       void this.ctx.resume();
       this.masterGain.gain.setTargetAtTime(this.targetMasterLevel(), now, 0.04);
@@ -376,7 +394,7 @@ export class AudioEngine {
       spatial: false,
       initialRpm: car.physics.drivetrain.rpm,
       initialThrottle: car.physics.drivetrain.throttle,
-      initialGain: 0.92,
+      initialGain: 0,
       counter: this.counter,
     });
     this.playerVoice.update({
@@ -389,6 +407,7 @@ export class AudioEngine {
       cameraMode,
       snap: true,
     });
+    this.playerVoice.setGain(0.92, 0.03);
     this.lastCameraMode = cameraMode;
   }
 
@@ -580,11 +599,12 @@ export class AudioEngine {
     this.effects?.dispose();
     this.effects = null;
     this.masterGain?.disconnect();
+    this.uiGain?.disconnect();
     for (const n of this.warmthNodes) n.disconnect();
     this.limiter?.disconnect();
-    if (this.masterGain) this.counter.add(-(2 + this.warmthNodes.length));
+    if (this.masterGain) this.counter.add(-(3 + this.warmthNodes.length));
     this.warmthNodes = [];
-    this.masterGain = null;
+    this.masterGain = this.uiGain = null;
     this.limiter = null;
     if (this.ctx) {
       void this.ctx.close();

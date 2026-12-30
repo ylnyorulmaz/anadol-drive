@@ -18,6 +18,8 @@ const SLIDERS: SliderDef[] = [
   { key: 'pulseAttackMs', label: 'Darbe yükselme (ms)', min: 0.15, max: 2.0, step: 0.02, get: (p) => p.pulseAttackMs, set: (p, v) => { p.pulseAttackMs = v; } },
   { key: 'pulseDecayMs', label: 'Darbe sönme (ms)', min: 1.5, max: 12.0, step: 0.1, get: (p) => p.pulseDecayMs, set: (p, v) => { p.pulseDecayMs = v; } },
   { key: 'combustNoise', label: 'Yanma gürültüsü', min: 0, max: 1.0, step: 0.02, get: (p) => p.combustNoise, set: (p, v) => { p.combustNoise = v; } },
+  { key: 'pulseEdge', label: 'Supap vuruşu (gırtlak)', min: 0, max: 4, step: 0.05, get: (p) => p.pulseEdge, set: (p, v) => { p.pulseEdge = v; } },
+  { key: 'pulseEdgeMs', label: 'Vuruş süresi (ms)', min: 0.15, max: 1.5, step: 0.05, get: (p) => p.pulseEdgeMs, set: (p, v) => { p.pulseEdgeMs = v; } },
   { key: 'exhaustDelayMs', label: 'Egzoz boru gecikmesi (ms)', min: 3.0, max: 18.0, step: 0.2, get: (p) => p.exhaustDelayMs, set: (p, v) => { p.exhaustDelayMs = v; } },
   { key: 'exhaustFeedback', label: 'Egzoz geri besleme', min: 0, max: 0.65, step: 0.01, get: (p) => p.exhaustFeedback, set: (p, v) => { p.exhaustFeedback = v; } },
   { key: 'exhaustDamping', label: 'Egzoz boru sönümü', min: 0.05, max: 0.9, step: 0.02, get: (p) => p.exhaustDamping, set: (p, v) => { p.exhaustDamping = v; } },
@@ -100,7 +102,7 @@ export class SoundPanel {
       masterLp.Q.value = 0.65;
 
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -3;
+      comp.threshold.value = -7;
       comp.knee.value = 6;
       comp.ratio.value = 16;
       comp.attack.value = 0.003;

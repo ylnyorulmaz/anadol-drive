@@ -5,6 +5,14 @@ import type { NodeCounter } from './EngineVoice';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+// En yüksek ses düzeyleri. Motorun orta frekanslarıyla kıyaslanarak ayarlandı: tam gazda da duyulurlar, onu örtmezler.
+const TYRE_SQUEAL = 1.5;
+const TYRE_SCRUB = 0.5;
+const ROAD = 0.4;
+const WIND = 0.4;
+const GRASS = 0.6;
+const RATTLE = 1.2;
+
 /** Bellek içinde prosedürel pembe gürültü tamponu üretir (ses dosyası yok) */
 function createPinkNoiseBuffer(ctx: AudioContext, seconds = 2.5): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * seconds);
@@ -33,15 +41,37 @@ function createPinkNoiseBuffer(ctx: AudioContext, seconds = 2.5): AudioBuffer {
   return buf;
 }
 
+/** Yumuşak vuruşlu, sönen tek nota (bitiş melodisi ve menü tıkı) */
+export function playNote(ctx: BaseAudioContext, to: AudioNode, freq: number, delay: number, duration: number, level: number, counter?: NodeCounter) {
+  const at = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(level, at + 0.006);
+  gain.gain.setTargetAtTime(0, at + 0.006, duration / 5);
+  osc.connect(gain);
+  gain.connect(to);
+  counter?.add(2);
+  osc.onended = () => {
+    osc.disconnect();
+    gain.disconnect();
+    counter?.add(-2);
+  };
+  osc.start(at);
+  osc.stop(at + duration + 0.05);
+}
+
 /**
  * Motor dışındaki tüm sürüş ve yarış sesleri (tamamı gerçek zamanlı Web Audio sentezi):
- * - Lastik ciyaklaması (slipAngle, wheelSpin, locked; grounded === 0 iken susar)
+ * - Lastik: ötme (perdesi oynayan iki ton + dar gürültü) ve sürtme (slipAngle, wheelSpin, locked; grounded === 0 iken susar)
  * - Yol uğultusu
  * - Rüzgâr (hızın karesiyle artar)
  * - Çimde hışırtı (grassRatio)
  * - Zangırdama (shake: titreyen sac ve torpido)
  * - Çarpışma (ani hız değişiminden metalik darbe)
- * - Geri sayım bipleri (3 kısa + 1 uzun start)
+ * - Geri sayım bipleri (3 kısa + 1 uzun start) ve bitiş çizgisi melodisi (ilk üçe girene daha uzunu)
  */
 export class Effects {
   private readonly pinkBuf: AudioBuffer;
@@ -54,6 +84,7 @@ export class Effects {
   private readonly tyreBp1: BiquadFilterNode;
   private readonly tyreBp2: BiquadFilterNode;
   private readonly tyreScrubBp: BiquadFilterNode;
+  private readonly tyreTones: OscillatorNode[] = [];
   private readonly tyreSquealGain: GainNode;
   private readonly tyreScrubGain: GainNode;
 
@@ -105,7 +136,7 @@ export class Effects {
       return s;
     };
 
-    // --- 1) Lastik ciyaklaması: sıcak kauçuk uluması (tiz çığlık yok, 2200 Hz LP korumalı) ---
+    // --- 1) Lastik ötmesi: sıcak kauçuk uluması (tiz çığlık yok, 2200 Hz LP korumalı) ---
     const tyreNoise = loopNoise(this.pinkBuf, 0.13);
     const tyreLp = track(ctx.createBiquadFilter());
     tyreLp.type = 'lowpass';
@@ -115,12 +146,12 @@ export class Effects {
     this.tyreBp1 = track(ctx.createBiquadFilter());
     this.tyreBp1.type = 'bandpass';
     this.tyreBp1.frequency.value = 720;
-    this.tyreBp1.Q.value = 4.6;
+    this.tyreBp1.Q.value = 7;
 
     this.tyreBp2 = track(ctx.createBiquadFilter());
     this.tyreBp2.type = 'bandpass';
     this.tyreBp2.frequency.value = 1320;
-    this.tyreBp2.Q.value = 5.0;
+    this.tyreBp2.Q.value = 7;
 
     this.tyreSquealGain = track(ctx.createGain());
     this.tyreSquealGain.gain.value = 0;
@@ -137,6 +168,26 @@ export class Effects {
     tyreNoise.connect(this.tyreBp2);
     this.tyreBp1.connect(tyreLp);
     this.tyreBp2.connect(tyreLp);
+    // Ötmenin tonu: iki üçgen dalga, perdesi gürültüyle rastgele oynar ki düdük gibi durmasın
+    const wobble = track(ctx.createBiquadFilter());
+    wobble.type = 'lowpass';
+    wobble.frequency.value = 24;
+    const wobbleDepth = track(ctx.createGain());
+    wobbleDepth.gain.value = 420;
+    tyreNoise.connect(wobble);
+    wobble.connect(wobbleDepth);
+    for (const level of [0.085, 0.05]) {
+      const tone = track(ctx.createOscillator());
+      tone.type = 'triangle';
+      wobbleDepth.connect(tone.frequency);
+      const toneGain = track(ctx.createGain());
+      toneGain.gain.value = level;
+      tone.connect(toneGain);
+      toneGain.connect(tyreLp);
+      tone.start();
+      this.tyreTones.push(tone);
+      this.lfos.push(tone);
+    }
     tyreLp.connect(this.tyreSquealGain);
     this.tyreSquealGain.connect(destination);
 
@@ -198,31 +249,41 @@ export class Effects {
     grassFlutter.connect(this.grassGain);
     this.grassGain.connect(destination);
 
-    // --- 5) Zangırdama: iki rezonans (gövde sacı, torpido) saniyede ~19 kez açılıp kapanır ---
+    // --- 5) Zangırdama: gövde sacı saniyede ~19 kez vurur, torpido ve kapı fitilleri ona düzensiz karşılık verir ---
     const rattleNoise = loopNoise(this.pinkBuf, 0.65);
-    const rattlePulse = track(ctx.createGain());
-    rattlePulse.gain.value = 0.5;
-    const pulse = track(ctx.createOscillator());
-    pulse.type = 'triangle';
-    pulse.frequency.value = 19;
-    const pulseDepth = track(ctx.createGain());
-    pulseDepth.gain.value = 0.5;
-    pulse.connect(pulseDepth);
-    pulseDepth.connect(rattlePulse.gain);
-    pulse.start();
-    this.lfos.push(pulse);
-    for (const [freq, q] of [[230, 3], [1450, 5]]) {
+    this.rattleGain = track(ctx.createGain());
+    this.rattleGain.gain.value = 0;
+    this.rattleGain.connect(destination);
+    /** Girişini 0 ile 1 arasında açıp kapatan kapı */
+    const gate = (hz: number) => {
+      const g = track(ctx.createGain());
+      g.gain.value = 0.5;
+      const pulse = track(ctx.createOscillator());
+      pulse.type = 'triangle';
+      pulse.frequency.value = hz;
+      const depth = track(ctx.createGain());
+      depth.gain.value = 0.5;
+      pulse.connect(depth);
+      depth.connect(g.gain);
+      pulse.start();
+      this.lfos.push(pulse);
+      return g;
+    };
+    const panel = gate(19), trim = gate(13.3);
+    panel.connect(this.rattleGain);
+    panel.connect(trim);
+    trim.connect(this.rattleGain);
+    for (const [freq, q, level, to] of [[230, 3, 0.9, panel], [520, 4, 1.1, panel], [1450, 5, 2.2, trim]] as const) {
       const bp = track(ctx.createBiquadFilter());
       bp.type = 'bandpass';
       bp.frequency.value = freq;
       bp.Q.value = q;
+      const mix = track(ctx.createGain());
+      mix.gain.value = level;
       rattleNoise.connect(bp);
-      bp.connect(rattlePulse);
+      bp.connect(mix);
+      mix.connect(to);
     }
-    this.rattleGain = track(ctx.createGain());
-    this.rattleGain.gain.value = 0;
-    rattlePulse.connect(this.rattleGain);
-    this.rattleGain.connect(destination);
   }
 
   update(dt: number, car: Car, race: Race | null, cameraMode: number) {
@@ -242,7 +303,8 @@ export class Effects {
       this.tyreScrubGain.gain.setTargetAtTime(0, now, 0.025);
     } else {
       const absSlip = Math.abs(phys.slipAngle);
-      const slipTerm = clamp((absSlip - 0.11) / 0.42, 0, 1) * clamp((speedMag - 2.5) / 10, 0, 1);
+      // Lastik tutunma sınırına (~0,15 rad) yaklaşırken ötmeye başlar, kaydıkça bağırır
+      const slipTerm = clamp((absSlip - 0.07) / 0.3, 0, 1) * clamp((speedMag - 2.5) / 10, 0, 1);
       const lockTerm = phys.locked ? clamp((speedMag - 1.5) / 11, 0, 1) * 0.92 : 0;
       const spinTerm = phys.wheelSpin * clamp(0.45 + speedMag / 22, 0.45, 1);
 
@@ -252,33 +314,35 @@ export class Effects {
       // Kayma arttıkça lastik perdesi yumuşakça yükselir (kulak tırmalamadan)
       const pitchShift = clamp(speedMag / 38, 0, 1) * 140 + squealIntensity * 170 + spinTerm * 95;
       this.tyreBp1.frequency.setTargetAtTime(640 + pitchShift, now, 0.035);
+      this.tyreTones[0].frequency.setTargetAtTime(610 + pitchShift, now, 0.05);
+      this.tyreTones[1].frequency.setTargetAtTime(905 + pitchShift * 1.4, now, 0.05);
       this.tyreBp2.frequency.setTargetAtTime(1220 + pitchShift * 1.25, now, 0.035);
       this.tyreScrubBp.frequency.setTargetAtTime(290 + speedMag * 5.5 + spinTerm * 140, now, 0.035);
 
-      this.tyreSquealGain.gain.setTargetAtTime(squealIntensity * squealIntensity * 0.14 * cabinScale, now, 0.035);
-      this.tyreScrubGain.gain.setTargetAtTime(scrubIntensity * 0.12 * cabinScale, now, 0.035);
+      this.tyreSquealGain.gain.setTargetAtTime(squealIntensity * TYRE_SQUEAL * cabinScale, now, 0.035);
+      this.tyreScrubGain.gain.setTargetAtTime(scrubIntensity * TYRE_SCRUB * cabinScale, now, 0.035);
     }
 
     // --- Yol uğultusu ---
     const roadNorm = clamp(speedMag / 42, 0, 1.2);
     this.roadLp.frequency.setTargetAtTime(68 + roadNorm * 95, now, 0.05);
-    this.roadGain.gain.setTargetAtTime(groundFactor * roadNorm * 0.19 * (cameraMode === 2 ? 0.88 : 0.72), now, 0.05);
+    this.roadGain.gain.setTargetAtTime(groundFactor * roadNorm * ROAD * (cameraMode === 2 ? 0.88 : 0.72), now, 0.05);
 
     // --- Rüzgâr: hızın karesiyle artar ---
     const windSpeedNorm = clamp(speedMag / 52, 0, 1.3);
-    const windLevel = windSpeedNorm * windSpeedNorm * 0.16 * (cameraMode === 2 ? 0.58 : 1.0);
+    const windLevel = windSpeedNorm * windSpeedNorm * WIND * (cameraMode === 2 ? 0.58 : 1.0);
     this.windBp.frequency.setTargetAtTime(210 + windSpeedNorm * 440, now, 0.06);
     this.windGain.gain.setTargetAtTime(windLevel, now, 0.06);
 
     // --- Çim hışırtısı ---
     const grassLevel = phys.grounded > 0 && speedMag > 0.35
-      ? phys.grassRatio * clamp(speedMag / 22, 0, 1.15) * 0.18 * cabinScale
+      ? phys.grassRatio * clamp(speedMag / 22, 0, 1.15) * GRASS * cabinScale
       : 0;
     this.grassBp.frequency.setTargetAtTime(680 + clamp(speedMag / 25, 0, 1) * 650, now, 0.045);
     this.grassGain.gain.setTargetAtTime(grassLevel, now, 0.045);
 
     // --- Zangırdama: içeride daha gürültülü ---
-    this.rattleGain.gain.setTargetAtTime(phys.shake * (cameraMode === 2 ? 0.5 : 0.34), now, 0.08);
+    this.rattleGain.gain.setTargetAtTime(phys.shake * RATTLE * (cameraMode === 2 ? 1.4 : 1), now, 0.08);
 
     // --- Çarpışma algılama (ani hız değişimi) ---
     this.updateCollision(dt, car, race);
@@ -326,7 +390,7 @@ export class Effects {
     thudOsc.frequency.exponentialRampToValueAtTime(34, now + 0.11);
 
     thudGain.gain.setValueAtTime(0.0001, now);
-    thudGain.gain.linearRampToValueAtTime(0.32 * severity, now + 0.004);
+    thudGain.gain.linearRampToValueAtTime(0.4 * severity, now + 0.004);
     thudGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     thudOsc.connect(thudGain);
@@ -345,7 +409,7 @@ export class Effects {
     noise.buffer = this.pinkBuf;
     const metalGain = ctx.createGain();
     metalGain.gain.setValueAtTime(0.0001, now);
-    metalGain.gain.linearRampToValueAtTime(0.28 * severity, now + 0.004);
+    metalGain.gain.linearRampToValueAtTime(5 * severity, now + 0.004);
     metalGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.95);
 
     const freqs = [280, 640, 1180];
@@ -389,8 +453,20 @@ export class Effects {
     } else if (race.state === 'running' && this.prevRaceState === 'countdown') {
       // Start anında sıcak, uzun bip
       this.playBeep(660, 0.38, 0.14);
+    } else if (race.state === 'finished' && this.prevRaceState === 'running') {
+      this.playFinish(race.standings().indexOf(race.player) + 1);
     }
     this.prevRaceState = race.state;
+  }
+
+  /** Bitiş çizgisi: ilk üçe yükselen dört nota ve akor, ötekilere kısa iki nota */
+  private playFinish(place: number) {
+    const podium = place <= 3;
+    const tune = podium ? [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.42], [784, 0.42], [659, 0.42]] : [[523, 0], [659, 0.18]];
+    for (const [freq, delay] of tune) {
+      const last = delay === tune[tune.length - 1][1];
+      playNote(this.ctx, this.destination, freq, delay, last ? 1.1 : 0.32, podium && last ? 0.19 : 0.26, this.counter);
+    }
   }
 
   private playBeep(freq: number, duration: number, level: number) {
