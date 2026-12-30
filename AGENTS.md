@@ -1,0 +1,190 @@
+# AGENTS.md
+
+Bu depoda çalışan yapay zekâ araçları ve yeni gelen geliştiriciler için. Oyunun tanıtımı, tuşlar ve model atıfları [README.md](README.md) içinde; burada kodun nasıl kurulduğu, neyin bozulmaması gerektiği ve işlerin nasıl yapıldığı var.
+
+Kod ile bu dosya çelişirse kod doğrudur; bu dosyayı aynı PR'da düzelt.
+
+## Proje bir bakışta
+
+- Tarayıcıda klasik araba yarışı. Tek sayfa, sunucu yok, hesap yok.
+- Vite 8, TypeScript 7 (`strict`), Three.js 0.188, Rapier 0.21 (`@dimforge/rapier3d-compat`), meshoptimizer. Arayüz düz HTML ve CSS, çatı (framework) yok.
+- WebGL 2 şart. Ses AudioWorklet ister; o da yalnız `https` ya da `localhost` üzerinde vardır, yoksa oyun sessiz sürer.
+- Depo herkese açık: anahtar, kişisel bilgi ve iç yazışma koyma.
+- Kod yorumları, ekrandaki yazılar ve belgeler Türkçe; değişken, fonksiyon ve dosya adları İngilizce.
+
+## Komutlar
+
+```bash
+npm ci            # kilit dosyasındaki sürümlerle kur (Node 20.19+ ya da 22.12+)
+npm run dev       # http://localhost:5173
+npm run build     # tsc --noEmit, sonra vite build --base=./ -> dist/
+npm run preview   # dist/ içini yerelde açar
+npm run deploy    # CANLIYA ALIR, aşağıdaki kurala bak
+```
+
+Test, lint ve CI yok. Tek otomatik denetim `npm run build`; her değişiklikten sonra geçmeli. `tsc` kullanılmayan değişken ve parametreyi de hata sayar. `src/audio/engine-worklet.js` düz JavaScript olduğu için tip denetimine girmez, onu elle dikkatle oku.
+
+## Değişmez kurallar
+
+1. **`npm run deploy` yalnız depo sahibi açıkça isterse.** Canlı siteyi (https://ylnyorulmaz.com/anadol-drive/) anında değiştirir: çalışma klasöründe ne varsa derler, commit edilmemiş olanlar dahil, ve `gh-pages` dalını zorla (`push -f`) ezer. Güncel ve temiz `main` üzerinden çalıştır.
+2. **`main`'e merge yayın değildir.** Merge edilen iş, `deploy` çalışana kadar canlıda görünmez. "Merge edildi" ile "yayında" sözlerini karıştırma.
+3. **Oyuncunun gördüğü hiçbir yerde gerçek araba markası ya da modeli yok.** Menü, plaka, arma, doku, dosya adı, araba kimliği, ekrandaki atıflar ve konsol çıktısı dahil. Gerçek adlar yalnız README'deki model atıflarında ve veri kaynağını gösteren kod yorumlarında durur. Depo adındaki, sayfa adresindeki ve `localStorage` anahtarlarındaki `anadol-drive` olduğu gibi kalıyor, sormadan değiştirme.
+4. **Model atıfları silinmez.** Beş model CC-BY 4.0: README'de özgün başlık, yazar, lisans, bağlantı ve ne değiştirildiği, `carsConfig.ts` içinde de `credit` bulunur. Modeli değiştirirsen README'deki "Değiştirildi" satırını güncelle. Bozkır 66 modelinin lisansı bilinmiyor; bilinen bir lisansı varmış gibi yazma.
+5. **`gh-pages` dalını elle düzenleme.** İçeriği derleme çıktısıdır.
+
+## Oyunun hissi
+
+Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
+
+- İlk dört araba düz yolda 130-155 km/h'te tavan yapar; hava direnci bunun için yüksek yazıldı. Bavyera 16V ve Napoli Sprint bilerek daha hızlıdır.
+- Araba son hızına yaklaşınca zangırdar (`shake`; Bozkır 66'da 105, Hacıağa 131'de 112, Atmaca SLX'te 118 km/h'ten sonra): gövde, direksiyon, görüntü ve ses birlikte.
+- Hidrolik direksiyon hissi yok: dururken ağır, hızlandıkça hafif (`steering.parkingRate`).
+- Sert ve hızlı zikzak takla attırır (`rollover`). Yan yan toprağa ya da bordüre girmek de (`trip`). Tek yöne viraj asfaltta tek başına devirmez.
+- Toprak ve çimen arabayı sarsar, direksiyonu çeker.
+- Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
+- İneklerin çarpışması yoktur, kenara sıçrarlar: yarışın fiziği değişmesin diye.
+
+## Mimari
+
+### Açılış ve kare döngüsü
+
+Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Altı model de baştan yüklenir, sonra sahne, fizik dünyası, pist, ses, menü ve girdi kurulur; bütün arabalarla bir kare çizilir ki gölgelendiriciler hazır olsun.
+
+Fizik sabit 120 Hz (`PHYSICS_DT`), çizim ekranın hızında. Her karede sırayla:
+
+1. `input.read()`: klavye ve dokunmatik, yumuşatılmış pedal.
+2. Her fizik adımı için: `race.step()` (yarış yoksa `car.physics.step()`), `physics.step()`, `race.measure()`, arabaların `capture()`'ı.
+3. `draw(alpha)`: son iki fizik pozunun arası çizilir, kamera ve gölge alanı taşınır.
+4. `tyres`, `nature`, `audio`, `hud` güncellenir.
+
+Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnız sahne ve menüdeki araba tanıtımı çizilir. Tek istisna sonuç ekranıdır: arkada yarış sürer.
+
+`race.step()` ile `physics.step()` sırası önemlidir: araba kuvvetleri dünya adımından hemen önce verilir, tur hesabı hemen sonra yapılır.
+
+### Eksenler ve birimler
+
+- SI: metre, kg, saniye, Newton, radyan. Ekrandaki hız `* 3.6`. `shake` ve `rollover.from` km/h, `trip.from` m/s'dir.
+- Araba ekseni: +Z ileri, +X **sol**, +Y yukarı. Orijin dingillerin ortasında, yer seviyesinde.
+- Tekerlek sırası: ön sol, ön sağ, arka sol, arka sağ (FL, FR, RL, RR).
+- `steer`: + sola. Pistte `offset`: + orta çizginin solu. Eğrilik `k`: + sola viraj.
+- Pist örnekleri yaklaşık 1,2 m aralıklı, tur yaklaşık 2460 m, start çizgisi 125. metrede (`World.startLine`).
+
+### Dosyalar
+
+| Yer | Görev |
+| --- | --- |
+| `index.html` | Bütün arayüzün HTML'i: gösterge, menü ekranları, dokunmatik tuşlar. `hud.ts` ve `menu.ts` öğeleri id ile bulur |
+| `src/main.ts` | Açılış, kare döngüsü, araba değiştirme, yarış başlatma, çözünürlük ayarı |
+| `src/carsConfig.ts` | Altı arabanın bütün ayarları ve `CarConfig` tipi. Sıra, 1-6 tuşlarının sırasıdır |
+| `src/settings.ts` | Tarayıcıda saklanan tercihler, hazır renkler, tur seçenekleri |
+| `src/input.ts`, `src/touch.ts` | Klavye ve fare; telefon tuşları |
+| `src/menu.ts`, `src/hud.ts`, `src/style.css` | Menü ekranları, sürüş göstergesi, görünüm |
+| `src/cameras.ts` | Takip, Kaput, Kokpit, vitrin; engel koruması. Ayarlar `LOOK` içinde |
+| `src/race/Race.ts` | Grid, geri sayım, tur ve sıralama, rakip listesi (`RACE`), takılanı kurtarma |
+| `src/race/AiDriver.ts` | Rakip sürücü: viraj hızı, çizgi, sollama |
+| `src/race/wrongWay.ts` | Ters yön uyarısı |
+| `src/vehicle/CarPhysics.ts` | Rapier araç denetleyicisi, lastik, süspansiyon, zangırdama, takla (`updateSwing`, `updateTrip`) |
+| `src/vehicle/Drivetrain.ts` | Tork eğrisi, vites, otomatik şanzıman |
+| `src/vehicle/Car.ts` | Fizik ile görseli birleştirir, pozlar arasını yumuşatır |
+| `src/vehicle/CarModel.ts` | GLB yükleme, ölçek, tekerlek ve direksiyon bağlantısı, boyalı rakip kopyası |
+| `src/vehicle/wheelFinder.ts`, `meshSplitter.ts` | Tekerleği isimden bulur; tek parça mesh'ten ayırır |
+| `src/vehicle/cupWheels.ts`, `tempWheels.ts` | Poyraz Cup'ın kodla çizilen jantları; yedek geçici tekerlek |
+| `src/vehicle/repaint.ts`, `stickers.ts` | Boyama ve sticker, gölgelendiricide |
+| `src/vehicle/paintedGlass.ts`, `simplify.ts`, `contactShadow.ts` | Dokuya boyalı camı açar; rakip geometrisini hafifletir; araba altı gölgesi |
+| `src/world/track.ts` | Pistin kontrol noktaları ve geometrisi; çizim ve fizik aynı veriyi kullanır |
+| `src/world/World.ts`, `colliders.ts` | Zemin, korkuluk, rampa, kasis, tak, ağaç, dağ ve çarpışmaları |
+| `src/world/sky.ts`, `textures.ts` | Gökyüzü, güneş, gölge; kodla çizilen dokular ve `rng()` |
+| `src/world/TyreEffects.ts` | Duman, toz, lastik izi |
+| `src/world/nature/` | `Nature.ts` hepsini bağlar; `flora.ts` bitki ve taş, `insects.ts` böcek, `cowModel.ts` ineğin şekli, `Herds.ts` sürülerin yeri ve davranışı |
+| `src/audio/AudioEngine.ts` | Ses bağlamı, ana kazanç, dinleyici, en yakın 3 rakibin sesi |
+| `src/audio/EngineVoice.ts`, `engine-worklet.js`, `engineProfiles.ts` | Tek motor sesi; sentezleyici; araba başına ses ayarı |
+| `src/audio/Effects.ts` | Lastik, yol, rüzgâr, çim, zangırdama, çarpma, geri sayım, bitiş melodisi |
+| `src/audio/SoundPanel.ts`, `offlineVerify.ts` | Yalnız geliştirmede: `?sounds` paneli ve ses denetimi |
+| `public/models/<kimlik>/<kimlik>.glb` | Araba modelleri |
+
+### Tarayıcıda saklananlar
+
+- `anadol-drive.settings`: araba (listedeki **sırası**), tur, rakip, vites, kamera; renk ve sticker (araba **kimliğine** göre).
+- `anadol-drive.sound`: ses açık mı.
+
+Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını sıfırlar. `carsConfig` listesinin ortasına araba eklemek kayıtlı araba seçimini kaydırır; yeni arabayı sona ekle.
+
+## Sık yapılan işler
+
+### Yeni araba eklemek
+
+1. Modelin lisansını doğrula. Armaları, model yazılarını ve plakayı temizle, oyuna uydurma bir ad bul.
+2. GLB'yi `public/models/<kimlik>/<kimlik>.glb` olarak koy. Bütün modeller açılışta indiği için küçük tut; şu ankiler 1,2-3,7 MB.
+3. Kodun tanıdığı adlar:
+   - Tekerlek: `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR` (`tire`, `teker`, `lastik` de olur). Bulunamazsa mesh'ten ayırmayı dener, o da olmazsa geçici tekerlek takar.
+   - Direksiyon: `Steering_Rim`, `Steering_Hub`, `Steering_Spoke...`
+   - Stop lambası: adında `tail_lens` geçen mesh.
+   - Cam: adında `glass` geçen malzeme (`mirror` hariç).
+4. `src/carsConfig.ts`: `CarConfig` ekle ve listenin **sonuna** koy. `model.forward` burnun baktığı eksendir. Ölçü tutmuyorsa `model.length` ver. Hangi sayı gerçek veri, hangisi tahmin, yorumda yaz.
+5. Boya: `paint.materials` ve `paint.factory` şart. Boya dokuya gömülüyse `paint.baked`, dokudaki kırmızı yalnız maskeyse `paint.keyed`. Sticker yerleri `stickers` içinde.
+6. `src/audio/engineProfiles.ts`: aynı `id` ile profil yaz ve `ENGINE_PROFILES` içine ekle. Unutursan hata çıkmaz, araba sessizce Atmaca SLX sesiyle çalışır.
+7. `index.html` içindeki "1 - 6" yazısını ve README'deki tabloları, tuşları ve atıfları güncelle.
+8. Denetle: tekerlekler yere basıyor mu, rakip kopyaları boyanıyor mu, kokpit kamerası nerede, dört köşeden bakınca gerçek marka kalmış mı.
+
+### Sürüşü ayarlamak
+
+Önce `carsConfig.ts` içindeki sayıyı dene; `CarPhysics.ts` bütün arabaları birden etkiler. Bir arabayı düzeltirken ötekilerin değişmediğinden emin ol. Rakipler de aynı fiziği kullanır, yani tutunmayı değiştirmek yarışın zorluğunu da değiştirir.
+
+| Şikâyet | Bak |
+| --- | --- |
+| Çok kolay ya da zor takla | `rollover.minG`, `hardG`, `lift`; toprağa girişte `trip.from`, `time`, `force` |
+| Zangırdama az ya da çok | `shake.from`, `shake.full` |
+| Son hız | `resistance.drag`, sonra vites oranları |
+| Arkası çok kayıyor | `tyres.gripRear`, `powerSlide`, `steering.counterSteer` |
+| Topraktaki sarsıntı | `CarPhysics.ts` başındaki `BUMP`, `TUG` |
+
+### Zorluk ve rakipler
+
+`src/race/Race.ts` içindeki `RACE`: ustalık `skill`, yarışı toplu tutan `catchUp`. 0.95 üstü ustalık hata yaptırır. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile 6 arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez.
+
+### Pisti değiştirmek
+
+`CONTROL_POINTS` değişince korkuluk, bordür ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
+
+### Ses
+
+`npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Ses dosyası ekleme, bütün sesler sentezlenir.
+
+## Tuzaklar
+
+- **Gölgelendirici yamaları.** `repaint.ts`, `flora.ts` ve `cowModel.ts`, Three.js'in kendi kodunda `#include <...>` satırlarını bulup değiştirir. Three.js sürümü yükselince bir satır kaybolursa hata çıkmaz, boya ya da rüzgâr sessizce durur. Yükseltmeden sonra gözle bak. Yamaya yeni bir dal eklersen `customProgramCacheKey` de ayrı olmalı.
+- **Rastgelelik tohumlu.** Ağaç, ot ve inek yerleri `rng(tohum)` sırasına bağlı. Araya bir `r()` çağrısı eklemek sonrakilerin hepsini kaydırır; ağaçların çarpışması olduğu için sürüşü de etkiler.
+- **`offroad` ve `kerbs`.** Araba nerede olduğunu bu çarpışma listelerinden anlar. Yeni bir toprak ya da bordür yüzeyi eklersen listeye de ekle.
+- **Çarpışma ile görüntü.** Zemin, rampa ve kasislerde ikisi aynı veriden çıkar; birini ayrı değiştirme.
+- **Bellek.** Kare döngüsünde nesne yaratmaktan kaçın, var olan geçici vektörleri kullan. Rapier gövdesini `dispose()` ile bırak.
+- **Yollar.** Site `/anadol-drive/` altında durur. Kodda model yolunu `import.meta.env.BASE_URL` ile kur, `/models/...` diye yazma.
+- **Geliştirme kodu.** `game` nesnesi ve `?sounds` paneli `import.meta.env.DEV` arkasında kalmalı. `?tempWheels` canlıda da çalışır.
+- **Telefon.** Dokunmatik ekran `html.touch` sınıfıyla ayrılır, efekt sınırları `(pointer: coarse)` ile seçilir. Arayüz değişikliğini dik ve yatay ekranda da düşün. Vites tuşu olmadığı için dokunmatikte sürüş otomatik başlar.
+- **iOS.** `touch.ts` basılı tuşları her olayda parmakların tam listesinden hesaplar; kalkan parmağı bildirmeyen iOS'ta fren takılı kalmasın diye. Tek tek basıldı/bırakıldı saymaya dönme.
+- **Çözünürlük.** Kareler yavaşlarsa `pixelRatio` 0.75'e kadar düşer ve kendiliğinden geri çıkmaz.
+
+## Bilinen eksikler
+
+- En iyi tur kaydedilmiyor, sayfa yenilenince gider.
+- Bitiş çizgisini geri geri geçip yeniden geçmek sahte bir en iyi tur yazdırır.
+- Çimden kestirme gitmek ilerleme sayılır.
+- Zorluk seçeneği, oyun kolu desteği ve ikinci pist yok.
+- Altı modelin hepsi menüden önce iner; yükleme ekranı ilerleme göstermez.
+- Depoda kod için bir `LICENSE` dosyası yok.
+
+Birini düzeltirsen satırını buradan sil.
+
+## Yazım biçimi
+
+- 2 boşluk, tek tırnak, noktalı virgül. Biçimlendirici yok, çevredeki koda uy.
+- Yorum neden öyle yapıldığını anlatır. Sayının birimini yaz: `// m`, `(s)`, `(rad)`.
+- Ayarlanabilir sayılar dosyanın başında ya da `carsConfig.ts` içinde adıyla durur, kodun içine gömülmez.
+- Ekrandaki yazılar kısa ve günlük Türkçe.
+- Yeni bağımlılık eklemeden önce sor. Bu proje az paketle ve dışarıdan ses ya da doku almadan yürür.
+
+## Dal, commit ve PR
+
+- `main`'den dal aç: `feat/...`, `fix/...`, `docs/...`.
+- Commit ve PR başlığı İngilizce, emir kipinde: "Add tyre smoke, dust and skid marks". Bir PR bir iş yapar ve squash ile merge edilir.
+- PR açıklaması: önce ne vardı, şimdi ne var, nasıl yapıldı, ne denendi, **ne denenmedi**.
+- PR açmadan önce `npm run build`. Oyuncunun gördüğü ya da bir geliştiricinin bildiği bir şey değiştiyse README ve bu dosya aynı PR'da güncellenir.

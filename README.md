@@ -1,13 +1,31 @@
 # Anadolu Test Pisti
 
-Tarayıcıda klasik araba sürüşü: Vite + TypeScript + Three.js + Rapier.
+Tarayıcıda oynanan klasik araba yarışı. Eski arabalar zangırdar, ağır direksiyon çevirir, sert zikzakta takla atar. Kurulum yok, telefonda da çalışır.
 
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # dist/
-npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
-```
+**Oyna:** https://ylnyorulmaz.com/anadol-drive/
+
+Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokular ve bütün sesler kodla üretilir, dışarıdan gelen tek şey araba modelleridir.
+
+## Oyunda ne var
+
+- **Altı araba.** Rakipler de seçtiğin arabayla yarışır.
+- **Yarış.** 5 rakip; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın. İstersen rakipsiz serbest sürüş.
+- **Pist.** Yaklaşık 2,5 km kapalı devre: 10 m genişlik, yanından geçilebilen iki rampa, arka düzlükte üç kasis, viraj dışlarında korkuluk.
+- **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
+- **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
+- **Çevre.** Lastik dumanı, toz ve lastik izi; çiçekler, böcekler ve arabadan kaçan inekler.
+- **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu.
+
+| # | Araba | Menüdeki güç ve ağırlık | Çekiş | Vites | Düz yolda son hız | Zangırdama başlar |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Bozkır 66 | 49 bg, 920 kg | Arkadan itiş | 4 | ~130 km/h | 105 km/h |
+| 2 | Atmaca SLX | 82 bg, 970 kg | Arkadan itiş | 5 | ~145 km/h | 118 km/h |
+| 3 | Poyraz Cup | 118 bg, 950 kg | Önden çekiş | 5 | ~155 km/h | 135 km/h |
+| 4 | Hacıağa 131 | 65 bg, 965 kg | Arkadan itiş | 4 | ~140 km/h | 112 km/h |
+| 5 | Bavyera 16V | 197 bg, 1260 kg | Arkadan itiş | 5 | ~235 km/h | 185 km/h |
+| 6 | Napoli Sprint | 104 bg, 1010 kg | Arkadan itiş | 5 | ~180 km/h | 135 km/h |
+
+## Kontroller
 
 | Tuş | İşlev |
 | --- | --- |
@@ -15,31 +33,72 @@ npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
 | Space | El freni |
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
-| Esc / P | Menü: devam et, yeni yarış, baştan başla, ayarlar |
-| 1 - 6 | Bozkır 66, Atmaca SLX, Poyraz Cup, Hacıağa 131, Bavyera 16V, Napoli Sprint (yalnız serbest sürüşte; yarışta araba değişmez) |
-| R | Arabayı yola düzgün koy |
-| N | Ses |
+| R | Arabayı yola düzgün koy (geri sayımda çalışmaz) |
 | C | Kamera: Takip, Kaput, Kokpit |
+| Z / X / V | Basılı tut: arabaya soldan, sağdan, önden bak (kaput ve kokpitte sola, sağa, arkaya) |
+| Fare | Sürükleyince etrafa bak, tekerlekle yakınlaş |
+| F | Vitrin: kamera arabanın çevresinde döner |
+| 1 - 6 | Araba değiştir (yalnız serbest sürüşte) |
+| N | Ses aç / kapat |
+| Esc / P | Menü |
 
-Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, üstte "Yola dön" ve "Menü".
+Menüde oklar ya da W A S D gezer, Enter seçer, Esc geri döner.
 
-## Nerede ne var
+Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, üstte "Yola dön" ve "Menü". Orada vites hep otomatik başlar.
 
-- `src/carsConfig.ts`: bütün araç ayarları. Yeni araç eklemek için listeye bir `CarConfig` ekle.
-- `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD, zangırdama, toprakta sarsıntı ve takla (zikzakta `rollover`, yan yan toprağa ya da bordüre girince `trip`).
-- `src/vehicle/repaint.ts`: arabaları tarayıcıda boyar, ayrı model gerekmez. Boyası dokuya gömülü yeni araçta `paint.baked` ile kaportanın rengini ver; dokudaki boya yalnız kırmızı maskeyse `paint.keyed` yeter. Hazır renkler `src/settings.ts` içinde (`PAINTS`).
-- `src/vehicle/stickers.ts`: hazır şeritler ve yarış numaraları; kaportaya shader'da izdüşürülür, doku gerekmez. Yeni araçta yerlerini `stickers` ile ver.
-- `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.
-- `src/touch.ts`: telefon tuşları.
-- `src/race/wrongWay.ts`: ters yön uyarısı ne zaman yanar, ne zaman söner.
-- `src/menu.ts`: ana menü, duraklatma, yeni yarış, ayarlar, sonuç ekranı. `src/settings.ts`: tarayıcıda saklanan tercihler.
-- `src/race/Race.ts`: varsayılan tur sayısı, rakip listesi ve zorluk (`RACE`). `AiDriver.ts`: rakip sürücü.
-- `src/vehicle/CarModel.ts`: GLB yükleme, ölçekleme, tekerlek ve direksiyon bağlantısı.
-- `src/vehicle/wheelFinder.ts`: tekerlekleri isimden bulur. `meshSplitter.ts`: tek parça mesh'ten ayırır.
-- `src/vehicle/cupWheels.ts`: Poyraz Cup'ın prosedürel jantları. `tempWheels.ts`: geçici tekerlekler (`?tempWheels` ile denenir).
-- `src/world/TyreEffects.ts`: lastik dumanı, toz ve lastik izleri. Üst sınırlar başta: `DESKTOP` ve `MOBILE`.
-- `src/world/nature/`: pistin canlı çevresi, hepsi kodla çizilir. `flora.ts` çiçek, ot ve taş; `insects.ts` böcekler; `cowModel.ts` ineğin şekli ve renkleri; `Herds.ts` sürülerin yeri (`HERDS`) ve davranışı. Görüş uzaklığı ve telefondaki sıklık `Nature.ts` başında.
-- `src/world/track.ts`: pistin kontrol noktaları ve geometrisi. `sky.ts`: güneş açısı ve ışık.
+## Bilgisayarında çalıştır
+
+Node 20.19+ (20 serisi) ya da 22.12+ gerekir.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
+
+| Komut | Ne yapar |
+| --- | --- |
+| `npm run dev` | Geliştirme sunucusu |
+| `npm run build` | Tip denetimi, sonra `dist/` içine derleme |
+| `npm run preview` | `dist/` içindeki derlemeyi yerelde açar |
+| `npm run deploy` | Derler ve **canlı siteyi değiştirir** (aşağıya bak) |
+
+Oyun WebGL 2 ister. Açılmazsa tarayıcıda donanım hızlandırmanın açık olduğuna bak. AudioWorklet desteklenmiyorsa oyun sessiz çalışır; telefondan yerel ağdaki `http://` adresine bağlanınca olan da budur.
+
+Geliştirmeye yarayan adres ekleri:
+
+- `?sounds`: motor seslerini canlı ayarlama paneli (yalnız `npm run dev`).
+- `?tempWheels`: modelin tekerlekleri yerine geçici tekerlekler.
+
+`npm run dev` sırasında tarayıcı konsolunda `game` nesnesi durur: `game.car`, `game.race`, `game.world`, `game.settings`...
+
+## Yayınlama
+
+Canlı site `gh-pages` dalından yayınlanır. **`main`'e merge etmek siteyi değiştirmez.** Güncel `main` üzerindeyken:
+
+```bash
+npm run deploy
+```
+
+Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikler dahil, ve `gh-pages` dalının üstüne zorla yazar. Depoya yazma iznin olmalı. Geri almak için eski bir commit'e geçip yeniden çalıştır.
+
+## Neyi nerede değiştirirsin
+
+| İstediğin | Dosya |
+| --- | --- |
+| Araba ayarı, yeni araba | `src/carsConfig.ts` |
+| Rakip sayısı, ustalığı, isimleri | `src/race/Race.ts` (`RACE`) |
+| Hazır renkler, tur seçenekleri | `src/settings.ts` (`PAINTS`, `LAP_CHOICES`) |
+| Şeritler ve numaralar | `src/vehicle/stickers.ts` |
+| Pistin biçimi | `src/world/track.ts` (`CONTROL_POINTS`) |
+| Rampalar, kasisler, ağaçlar | `src/world/World.ts` |
+| Güneşin yüksekliği, ışık | `src/world/sky.ts` |
+| Duman, toz ve iz miktarı | `src/world/TyreEffects.ts` (`DESKTOP`, `MOBILE`) |
+| İnek sürüleri | `src/world/nature/Herds.ts` (`HERDS`) |
+| Motor sesleri | `src/audio/engineProfiles.ts` |
+| Lastik, rüzgâr, yol sesi düzeyi | `src/audio/Effects.ts` (dosyanın başı) |
+| Menü ve gösterge yazıları | `index.html`, `src/menu.ts`, `src/hud.ts` |
+
+Dosyaların tamamı, kodun kuralları ve yeni araba ekleme adımları [AGENTS.md](AGENTS.md) içinde. Claude Code kullanıyorsan [CLAUDE.md](CLAUDE.md) kendiliğinden okunur.
 
 ## Model kaynakları
 
