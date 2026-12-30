@@ -120,9 +120,15 @@ export interface CarConfig {
   /**
    * Takla: `from` km/h üstünde yanal yük `minG`'yi aşarak hızla sağdan sola geçerse gövde salınıma girer.
    * Bir çok sert (`hardG`) ya da art arda iki sert geçiş dengeyi koparır; `lift` o anda gövdeyi deviren
-   * ek momenttir. Tek yöne viraj, ne kadar sert olursa olsun, yetmez.
+   * ek momenttir. Tek yöne viraj, ne kadar sert olursa olsun, asfaltta yetmez.
    */
   rollover: { from: number; minG: number; hardG: number; lift: number };
+
+  /**
+   * Takılma: toprağa ya da bordüre `from` m/s'den hızlı yan yan giren arabanın lastikleri `time` saniyede gömülür
+   * ve gövdeyi `force` G ile durdurur. Alçak ve geniş arabayı devirmek daha çok ister.
+   */
+  trip: { from: number; time: number; force: number };
 
   cameras: {
     chase: { distance: number; height: number };
@@ -171,6 +177,7 @@ const anadolA1: CarConfig = {
   steering: { maxAngle: 0.58, turnRate: 3.6, returnRate: 5.5, parkingRate: 0.35, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
   shake: { from: 105, full: 135 },
   rollover: { from: 80, minG: 0.5, hardG: 0.75, lift: 2 },
+  trip: { from: 8.5, time: 0.12, force: 3 },
   cameras: {
     chase: { distance: 5.4, height: 1.95 },
     hood: { eye: [0, 1.16, 0.72], look: [0, 0.95, 12], fov: 66 },
@@ -234,6 +241,7 @@ const doganSlx: CarConfig = {
   steering: { maxAngle: 0.62, turnRate: 4.2, returnRate: 6.2, parkingRate: 0.35, counterSteer: 0.65, maxDriftAngle: 0.6, wheelRatio: 7 },
   shake: { from: 118, full: 145 },
   rollover: { from: 90, minG: 0.5, hardG: 0.85, lift: 2 },
+  trip: { from: 10.5, time: 0.12, force: 3 },
   cameras: {
     chase: { distance: 5.5, height: 1.85 },
     hood: { eye: [0, 1.08, 0.75], look: [0, 0.88, 12], fov: 66 },
@@ -292,6 +300,7 @@ const palioCup: CarConfig = {
   steering: { maxAngle: 0.54, turnRate: 6.2, returnRate: 8.2, parkingRate: 0.6, counterSteer: 0.3, maxDriftAngle: 0.7, wheelRatio: 5 },
   shake: { from: 135, full: 175 },
   rollover: { from: 110, minG: 0.7, hardG: 1.1, lift: 2 },
+  trip: { from: 12, time: 0.14, force: 3 },
   cameras: {
     chase: { distance: 5, height: 1.85 },
     hood: { eye: [0, 1.2, 0.85], look: [0, 0.98, 12], fov: 66 },
@@ -347,6 +356,7 @@ const murat131: CarConfig = {
   steering: { maxAngle: 0.62, turnRate: 3.9, returnRate: 5.8, parkingRate: 0.35, counterSteer: 0.55, maxDriftAngle: 0.8, wheelRatio: 7 },
   shake: { from: 112, full: 138 },
   rollover: { from: 85, minG: 0.48, hardG: 0.7, lift: 2 },
+  trip: { from: 8.5, time: 0.11, force: 3.1 },
   cameras: {
     chase: { distance: 5.5, height: 1.9 },
     hood: { eye: [0, 1.12, 0.8], look: [0, 0.92, 12], fov: 66 },

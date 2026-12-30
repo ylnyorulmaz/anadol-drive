@@ -52,7 +52,7 @@ async function start() {
   const settings = loadSettings(models.length, CAMERA_NAMES.length);
   const repaint = () => models.forEach((m) => m.paint(settings.colors[m.cfg.id] ?? null, settings.stickers[m.cfg.id] ?? PLAIN));
   repaint();
-  let car = new Car(physics, models[settings.car], world.offroad);
+  let car = new Car(physics, models[settings.car], world.offroad, world.kerbs);
   const rig = new CameraRig(camera, car.model.cfg.cameras, physics);
   rig.mode = settings.camera;
 
@@ -80,7 +80,7 @@ async function start() {
     }
     rivals = copies.map((m) => {
       m.root.visible = true;
-      return new Car(physics, m, world.offroad);
+      return new Car(physics, m, world.offroad, world.kerbs);
     });
     race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps);
     rig.jump();
@@ -102,7 +102,7 @@ async function start() {
     settings.car = index;
     saveSettings(settings);
     const old = car;
-    car = new Car(physics, model, world.offroad);
+    car = new Car(physics, model, world.offroad, world.kerbs);
     car.physics.takeOver(old.physics); // aynı yer, yön, hız ve vites modu
     old.physics.dispose();
     car.snap();
@@ -143,7 +143,7 @@ async function start() {
     const model = models[settings.car];
     if (model !== car.model) {
       car.physics.dispose();
-      car = new Car(physics, model, world.offroad);
+      car = new Car(physics, model, world.offroad, world.kerbs);
     }
     car.physics.drivetrain.mode = TouchPad.active ? 'auto' : settings.gearbox; // ekranda vites tuşu yok
     driving = true;

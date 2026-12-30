@@ -26,6 +26,9 @@ const G = 9.81;
 const BUMP = 0.065, TUG = 0.06;
 /** Arazinin verilen noktadaki pürüzü, -1..1 */
 const bump = (x: number, z: number) => (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 0.8 - x * 0.6 + 2) + Math.sin(x * 2.1 - z * 1.7)) / 3;
+/** Gövdenin zemine ve bariyere sürtünmesi: normalde ve takla atarken */
+const BODY_FRICTION = 0.25, ROLL_FRICTION = 0.9;
+const spot = new Vector3();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 export class CarPhysics {
@@ -65,6 +68,9 @@ export class CarPhysics {
   /** Yük az önce öbür yana geçti, sertliğine bakılıyor */
   private thrown = false;
   private tipping = false;
+  /** Yan kayan arabanın kenar lastikleri toprağa ne kadar gömüldü (0..1) ve takılıp devrilmeye başladı mı */
+  private dig = 0;
+  private tripped = false;
 
   private _slipAngle = 0;
   private _wheelSpin = 0;
@@ -105,6 +111,8 @@ export class CarPhysics {
     readonly wheels: WheelLayout[],
     /** Çim/toprak collider'ları: buralarda tutunma düşer */
     private offroad: Set<number>,
+    /** Bordür collider'ları: yan yan çarpan lastik takılır */
+    private kerbs: Set<number>,
   ) {
     const S = cfg.suspension;
     this.bumpHeight = BUMP * Math.sqrt(25 / S.stiffness); // sert yay aynı tümsekte daha çok sarsılır, havaya fırlamasın
@@ -121,7 +129,7 @@ export class CarPhysics {
     const R = 0.1;
     for (const { center, half } of cfg.colliders) {
       const c = RAPIER.ColliderDesc.roundCuboid(half[0] - R, half[1] - R, half[2] - R, R).setTranslation(...center);
-      world.createCollider(c.setDensity(0).setFriction(0.25).setRestitution(0.1), this.body);
+      world.createCollider(c.setDensity(0).setFriction(BODY_FRICTION).setRestitution(0.1), this.body);
     }
 
     const zF = (wheels[0].center.z + wheels[1].center.z) / 2, zR = (wheels[2].center.z + wheels[3].center.z) / 2;
@@ -175,6 +183,8 @@ export class CarPhysics {
     this.shake = this.rough = this.latG = this.swingSide = this.swing = 0;
     this.sinceSwing = 9;
     this.thrown = this.tipping = false;
+    this.dig = 0;
+    this.setTripped(false);
     this.upright = 1;
     this.surface.fill(0);
     this.slide.fill(0);
@@ -239,6 +249,8 @@ export class CarPhysics {
     const drivesFront = cfg.drivetrain === 'FWD';
     const at = body.translation();
     let grounded = 0, grass = 0, sideForce = 0, maxSpin = 0;
+    const slideSide = Math.sign(vLat);
+    const caught: number[] = []; // kaydığı yandaki, toprağa ya da bordüre basan tekerlekler
     for (let i = 0; i < 4; i++) {
       const front = i < 2;
       const contact = vehicle.wheelIsInContact(i);
@@ -246,6 +258,7 @@ export class CarPhysics {
       const onGrass = under !== null && this.offroad.has(under.handle);
       if (contact) grounded++;
       if (onGrass) grass++;
+      if ((onGrass || (under !== null && this.kerbs.has(under.handle))) && this.wheels[i].center.x * slideSide > 0) caught.push(i);
       // Tümsekler: çizilen zemin düz, yayın boyu oynar; gövde zıplar, lastiğin yere basışı değişir
       const { x: wx, z: wz } = this.wheels[i].center;
       const rise = onGrass ? this.bumpHeight * ground * bump(at.x + left.x * wx + fwd.x * wz, at.z + left.z * wx + fwd.z * wz) : 0;
@@ -320,8 +333,10 @@ export class CarPhysics {
     const roll = clamp(sideForce, -maxSide, maxSide) * cfg.comHeight * lever * dt;
     if (grounded >= 2) body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
+    this.updateTrip(caught, v, dt);
+
     // --- Denge desteği: tekerlekler yerden kesilince yan yatmayı toparlar (tek yanı rampaya çıkma gibi)
-    if (!tipping && grounded <= 2 && left.y > -0.9 && left.y < 0.9 && this.q.x ** 2 + this.q.z ** 2 < 0.35) {
+    if (!tipping && !this.tripped && grounded <= 2 && left.y > -0.9 && left.y < 0.9 && this.q.x ** 2 + this.q.z ** 2 < 0.35) {
       const w = body.angvel();
       const rollRate = w.x * fwd.x + w.y * fwd.y + w.z * fwd.z;
       const j = (-left.y * 45 - rollRate * 7) * cfg.inertia.z * dt;
@@ -370,6 +385,41 @@ export class CarPhysics {
     // Direksiyonu toplayıp yükü boşaltan ya da yavaşlayan kurtarır
     else if ((load < 0.3 && this.upright > 0.95) || speedAbs < 6) this.tipping = false;
     return this.tipping;
+  }
+
+  /**
+   * Savrulup toprağa ya da bordüre yan giren arabanın kenar lastikleri gömülür: gövde devam etmek ister, tekerlek
+   * durur ve araba takılıp devrilir. Kaç tur atacağını yan hızı belirler. Yoldan çıkmadan gazı kesip burnunu
+   * kaydığı yöne çeviren kurtarır. Düz ya da yavaş girişte hiçbir şey olmaz.
+   */
+  private updateTrip(caught: number[], v: { x: number; y: number; z: number }, dt: number) {
+    const { body, fwd, cfg } = this, T = cfg.trip;
+    // Yatay düzlemde arabanın yanına doğru hız; araba yatsa da yönü değişmez
+    const flat = Math.hypot(fwd.x, fwd.z) || 1, sx = fwd.z / flat, sz = -fwd.x / flat;
+    const side = v.x * sx + v.z * sz, speed = Math.abs(side);
+
+    const sinking = caught.length > 0 && speed > (this.tripped ? 2 : T.from);
+    this.dig = clamp(this.dig + (sinking ? dt / T.time : -dt / 0.25), 0, 1);
+    if (this.dig === 1) this.setTripped(true);
+    // Tekerlekleri üstünde durulunca biter
+    else if (this.tripped && this.grounded >= 3 && this.upright > 0.9 && speed < 2) this.setTripped(false);
+    if (!sinking || this.dig < 0.3) return;
+
+    const j = (-Math.sign(side) * T.force * this.dig * cfg.mass * G * dt) / 2;
+    const p = body.translation();
+    for (const i of caught) {
+      const { x, z } = this.wheels[i].center, y = this.connectionY[i] - this.suspension[i] - this.wheels[i].radius;
+      spot.set(x, y, z).applyQuaternion(this.q);
+      body.applyImpulseAtPoint({ x: sx * j, y: 0, z: sz * j }, { x: p.x + spot.x, y: p.y + spot.y, z: p.z + spot.z }, true);
+    }
+  }
+
+  /** Takla sırasında sac yere takılır ki araba yan yatıp kaymasın, yuvarlansın */
+  private setTripped(on: boolean) {
+    if (on === this.tripped) return;
+    this.tripped = on;
+    for (let i = 0; i < this.body.numColliders(); i++) this.body.collider(i).setFriction(on ? ROLL_FRICTION : BODY_FRICTION);
+    this.body.setAngularDamping(on ? 0.5 : 0.15); // sonsuza kadar dönmesin
   }
 
   dispose() {
