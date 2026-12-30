@@ -14,6 +14,7 @@ import { Car } from './vehicle/Car';
 import { CarModel } from './vehicle/CarModel';
 import { PHYSICS_DT } from './vehicle/CarPhysics';
 import { simplifierReady } from './vehicle/simplify';
+import { Nature } from './world/nature/Nature';
 import { Atmosphere } from './world/sky';
 import { TyreEffects } from './world/TyreEffects';
 import { World } from './world/World';
@@ -39,7 +40,8 @@ async function start() {
   const world = new World(physics);
   scene.add(world.group, ...models.map((m) => m.root));
   const tyres = new TyreEffects(sky.dir);
-  scene.add(tyres.group);
+  const nature = new Nature(world, sky.dir);
+  scene.add(tyres.group, nature.group);
   physics.step(); // ışın sorguları için ilk indeks
 
   const audio = new AudioEngine((on) => hud.setSound(on));
@@ -275,6 +277,7 @@ async function start() {
       if (preview !== null) {
         rig.update(dt, spot.p, spotTurn, 0, (x, z) => world.track.terrainHeight(x, z), look);
         sky.follow(spot.p);
+        nature.update(Math.min(dt, 0.1), camera, null, []);
       }
       renderer.render(scene, camera);
       return;
@@ -295,6 +298,7 @@ async function start() {
 
     draw(accumulator / PHYSICS_DT, dt, input.readLook());
     tyres.update(Math.min(dt, 0.1), car, rivals);
+    nature.update(Math.min(dt, 0.1), camera, car, rivals);
     audio.update(dt, { car, rivals, race, camera, cameraMode: rig.showcase ? 0 : rig.mode });
     hud.update(car.physics);
     hud.updateRace(race);
@@ -311,7 +315,7 @@ async function start() {
   // Konsoldan inceleme/ayar için (yalnızca `npm run dev`)
   if (import.meta.env.DEV) Object.assign(window, {
     game: {
-      physics, world, rig, renderer, scene, audio, menu, settings, switchCar, newRace,
+      physics, world, nature, rig, renderer, scene, audio, menu, settings, switchCar, newRace,
       verifyAudio: () => import('./audio/offlineVerify').then((m) => m.runOfflineVerification()),
       get car() { return car; }, get race() { return race; }, get rivals() { return rivals; },
     },
