@@ -159,7 +159,7 @@ async function start() {
   const draw = (alpha: number, dt = 0, look?: LookInput) => {
     car.render(alpha);
     rivals.forEach((r) => r.render(alpha));
-    rig.shake = car.physics.shake;
+    rig.shake = car.physics.shake + car.physics.rough * 0.8; // toprakta asfalttakinden beter sallanır
     rig.update(dt, car.position, car.rotation, car.physics.speed, (x, z) => world.track.terrainHeight(x, z), look);
     sky.follow(car.position);
   };
