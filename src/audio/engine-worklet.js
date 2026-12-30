@@ -16,6 +16,12 @@ const ENVELOPES = 8;
 const DELAY_SIZE = 2048;
 const DELAY_MASK = DELAY_SIZE - 1;
 const TWO_PI = Math.PI * 2;
+/** Gaz kesildikten sonra egzoz patlamalarının sönme süresi (s). Uzarsa araba motor freniyle duruyormuş gibi gelir. */
+const POP_WINDOW = 0.45;
+/** Egzozdan çıkan havanın hırıltısı (2-5 kHz) */
+const RASP = 1.6;
+/** Devir gezinmesinin payı */
+const WANDER = 0.004;
 
 function clamp(v, a, b) {
   return v < a ? a : v > b ? b : v;
@@ -87,6 +93,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.pink1 = 0;
     this.pink2 = 0;
     this.warmNoiseLp = 0;
+    this.lastWhite = 0;
 
     // Sabit silindir bazlı karakter farkları (1-3-4-2)
     this.cylAmpBase = new Float32Array([1.03, 0.96, 1.02, 0.98]);
@@ -120,6 +127,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     // Emme (intake) filtresi + darbe sönümü
     this.intakeBp = new Biquad();
     this.intakeEnv = 0;
+    this.intakeMul = Math.exp(-this.invSr / 0.013);
 
     // Mekanik katman filtreleri (yumuşak, tiz sıyırmayan)
     this.valveBp = new Biquad();
@@ -140,6 +148,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.popPhase = 0;
     this.popCooldown = 0;
     this.popBp = new Biquad();
+    this.raspBp = new Biquad();
 
     // DC engelleyici
     this.dcPrevX = 0;
@@ -150,6 +159,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.cyclePhase = 0;
     this.nextFireIdx = 0;
     this.nextFirePhase = 0.001;
+    /** Ateşlemenin iki örnek arasında tam nerede olduğu (0..1 örnek): yuvarlanırsa yüksek devirde dijital hışırtı çıkar */
+    this.fireLate = 0;
     this.limiterCount = 0;
     this.beltPhase = 0;
     this.gearWhinePhase = 0;
@@ -179,6 +190,12 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.throttle = this.targetThrottle;
     this.prevThrottle = this.targetThrottle;
     this.liftOffEnergy = 0;
+    /** Devrin kendiliğinden hafif gezinmesi (oran): sabit hızda bile iki saniye birbirinin aynısı olmaz */
+    this.wander = 0;
+    /** Egzoz hırıltısının açıklığı: her ateşlemede açılıp söner */
+    this.raspEnv = 0;
+    /** Gazın açık kaldığı son ana göre patlama hakkı (1 = az önce kesildi) */
+    this.popWindow = 0;
     /** Vites geçişinde gazın kesilme oranı; yumuşatılır ki geçişte çıt sesi olmasın */
     this.shiftCut = this.targetShifting ? 0.9 : 0;
     this.speed = this.targetSpeed;
@@ -239,6 +256,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.mechHissBp.setBandpass(1850, 0.9, this.sr);
     this.whineLp.setLowpass(1600, 0.7, this.sr);
     this.popBp.setBandpass(230, 1.2, this.sr);
+    this.raspMul = Math.exp(-this.invSr / 0.0022);
+    this.popWindowMul = Math.exp(-this.invSr / POP_WINDOW);
     this.updateDynamicFilters();
     this.scheduleNextFire(0);
 
@@ -306,6 +325,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   /** Yumuşak pembe/sıcak gürültü: kulak tırmalayan cızırtı üretmez */
   nextWarmNoise() {
     const w = this.rand();
+    this.lastWhite = w;
     this.pink0 = flushDenormal(0.992 * this.pink0 + w * 0.095);
     this.pink1 = flushDenormal(0.96 * this.pink1 + w * 0.19);
     this.pink2 = flushDenormal(0.82 * this.pink2 + w * 0.34);
@@ -392,7 +412,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     // Gaz kesilince tını koyulaşır; tam gaz yüksek devirde pürüzsüzce açılır (asla tiz cızırtıya kaçmaz)
     const overrunDark = (1 - load) * rpmNorm * 0.48;
     const openFactor = clamp(0.16 + load * 0.52 + rpmNorm * 0.30 + camOpen * 0.28 - overrunDark, 0.05, 1.15);
-    const exCutoff = clamp(P.exhaustCutoffMin + (P.exhaustCutoffMax - P.exhaustCutoffMin) * openFactor, 220, 3400);
+    const exCutoff = clamp(P.exhaustCutoffMin + (P.exhaustCutoffMax - P.exhaustCutoffMin) * openFactor, 220, 3400) * 1.22;
+    this.raspBp.setBandpass(clamp(P.exhaustCutoffMax * 1.35, 1900, 3600), 0.6, this.sr);
     this.exhaustToneLp1.setLowpass(exCutoff, 0.72, this.sr);
     this.exhaustToneLp2.setLowpass(exCutoff * 1.32, 0.68, this.sr);
 
@@ -476,7 +497,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const decayScale = (1.14 - load * 0.22) * (1 + overrun * 0.28);
     const decay = clamp(Math.min(baseDecay * decayScale, firePeriod * 0.72), 0.0016, 0.019);
 
-    const baseAmp = 0.2 + load * 0.5 + overrun * P.overrunRumble * 0.2;
+    const baseAmp = 0.2 + load * 0.5 + overrun * P.overrunRumble * 0.12;
     const camBoost = 1 + clamp((this.rpm - P.camOpenRpm) / Math.max(600, P.limitRpm - P.camOpenRpm), 0, 1) * 0.2;
 
     // Vuruş ateşlemeden ateşlemeye biraz değişir: eski karbüratörlü motorun canlılığı burada
@@ -487,13 +508,14 @@ class EngineProcessor extends AudioWorkletProcessor {
       edge, P.valveTick * (0.65 + rpmNorm * 0.55) * (0.9 + this.rand01() * 0.2),
     );
     this.intakeEnv = Math.min(1.2, this.intakeEnv + (0.14 + load * 0.9) * cylGain * 0.5);
+    this.raspEnv = Math.min(1.6, this.raspEnv + (0.12 + load * 0.88) * cylGain * camBoost);
   }
 
   startPulse(amp, attack, decay, noiseAmp, noiseDecay, edgeAmp, valveAmp) {
     const slot = this.pCursor;
     this.pCursor = (this.pCursor + 1) % MAX_PULSES;
     this.pActive[slot] = 1;
-    this.pAge[slot] = 0;
+    this.pAge[slot] = this.fireLate * this.invSr;
     this.pLife[slot] = decay * 7.5;
     this.pAmp[slot] = amp;
     this.pNoiseAmp[slot] = noiseAmp;
@@ -511,7 +533,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
 
   setEnvelope(i, slot, tau) {
-    this.env[i][slot] = 1;
+    this.env[i][slot] = Math.exp((-this.fireLate * this.invSr) / tau);
     this.envMul[i][slot] = Math.exp(-this.invSr / tau);
   }
 
@@ -557,6 +579,8 @@ class EngineProcessor extends AudioWorkletProcessor {
 
       const dThr = this.prevThrottle - this.throttle;
       this.prevThrottle = this.throttle;
+      if (this.throttle > 0.3) this.popWindow = 1;
+      else this.popWindow *= this.popWindowMul;
       if (dThr > 0.0004) {
         this.liftOffEnergy = Math.min(1.5, this.liftOffEnergy + dThr * 14);
       } else {
@@ -565,9 +589,11 @@ class EngineProcessor extends AudioWorkletProcessor {
 
       if ((this.coeffCounter++ & 31) === 0) {
         this.updateDynamicFilters();
+        // Yaklaşık 2 Hz'lik yumuşak rastgele yürüyüş; irregularity büyüdükçe artar
+        this.wander += (this.rand() * WANDER * 9 * P.irregularity - this.wander) * 0.008;
       }
 
-      const effRpm = this.rpm * this.pitchScale;
+      const effRpm = this.rpm * this.pitchScale * (1 + this.wander);
       const rpmNorm = clamp((this.rpm - P.idleRpm) / Math.max(500, P.limitRpm - P.idleRpm), 0, 1.15);
       const effThrottle = this.throttle * (1 - this.shiftCut);
       const load = clamp(effThrottle + this.clutchSlip * 0.22, 0, 1);
@@ -588,6 +614,9 @@ class EngineProcessor extends AudioWorkletProcessor {
         fired = targetPh >= prevPhase || targetPh < nextPhase;
       }
       if (fired) {
+        let past = nextPhase - targetPh;
+        if (past < 0) past += 1;
+        this.fireLate = clamp(past / phaseInc, 0, 1);
         this.spawnCombustionPulse(this.nextFireIdx);
         this.nextFireIdx = (this.nextFireIdx + 1) & 3;
         this.scheduleNextFire(this.nextFireIdx);
@@ -597,6 +626,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       let pulseSum = 0;
       let valveSum = 0;
       const warmNoise = this.nextWarmNoise();
+      const white = this.lastWhite;
 
       for (let s = 0; s < MAX_PULSES; s++) {
         if (!this.pActive[s]) continue;
@@ -655,8 +685,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       // Gaz kesmede tok egzoz çıtırtı/patlaması
       if (this.popCooldown > 0) {
         this.popCooldown -= invSr;
-      } else if (P.popRate > 0.01 && effThrottle < 0.08 && this.rpm > P.idleRpm * 1.55) {
-        const popProb = P.popRate * (0.45 + this.liftOffEnergy * 2.0) * rpmNorm * 5.2 * invSr;
+      } else if (P.popRate > 0.01 && effThrottle < 0.08 && this.popWindow > 0.05 && this.rpm > P.idleRpm * 1.55) {
+        const popProb = P.popRate * (0.45 + this.liftOffEnergy * 2.0) * this.popWindow * rpmNorm * 5.2 * invSr;
         if (this.rand01() < popProb) {
           this.triggerPop(P.popIntensity * (0.55 + this.rand01() * 0.55));
           this.popCooldown = 0.055 + this.rand01() * (0.2 / Math.max(0.25, P.popRate));
@@ -674,13 +704,16 @@ class EngineProcessor extends AudioWorkletProcessor {
 
       // Yumuşak doyum (tanh) + 24 dB/oktav 2 kademeli sıcak alçak geçiren + kokpit boğması
       const exSaturated = Math.tanh((resSum + popSig) * satDrive) * invTanhDrive;
-      const exShaped = this.exhaustToneLp2.process(this.exhaustToneLp1.process(exSaturated));
+      // Üstüne borudan çıkan havanın hırıltısı: ateşlemeyle açılıp kapanır, sesi kapalı kutudan çıkarır
+      this.raspEnv *= this.raspMul;
+      const rasp = this.raspBp.process(white * this.raspEnv) * P.combustNoise * (0.25 + 0.75 * rpmNorm) * RASP;
+      const exShaped = this.exhaustToneLp2.process(this.exhaustToneLp1.process(exSaturated)) + rasp;
       const exFinal = this.cabinMuffle > 0.02
         ? exShaped * (1 - this.cabinMuffle * 0.74) + this.cabinLp.process(exShaped) * (this.cabinMuffle * 0.74)
         : exShaped;
 
       // --- 5) Emme katmanı (sıcak hava akışı + dolgun emiş darbesi) ---
-      this.intakeEnv = flushDenormal(this.intakeEnv * Math.exp(-invSr / 0.013));
+      this.intakeEnv = flushDenormal(this.intakeEnv * this.intakeMul);
       const intakeSrc =
         (this.intakeEnv * 0.5 + 0.25 * load) * warmNoise * 1.6 +
         Math.sin(fireRad * 0.5 + 1.1) * (0.16 + load * 0.30);
@@ -729,7 +762,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       const mechSig = valveSig + beltSig + hissSig + whineSig + clunkSig;
 
       // --- 7) Kamera karışımı + DC engelleyici + yumuşak koruma ---
-      const mixed = (exFinal * this.exhaustMix + intakeSig * this.intakeMix + mechSig * this.mechMix) * P.outputGain;
+      const mixed = (exFinal * this.exhaustMix * (1 - overrun * 0.25) + intakeSig * this.intakeMix + mechSig * this.mechMix) * P.outputGain;
 
       const dcOut = flushDenormal(mixed - this.dcPrevX + this.dcR * this.dcPrevY);
       this.dcPrevX = mixed;

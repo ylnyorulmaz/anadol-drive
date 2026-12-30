@@ -28,6 +28,8 @@ const BUMP = 0.065, TUG = 0.06;
 const bump = (x: number, z: number) => (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 0.8 - x * 0.6 + 2) + Math.sin(x * 2.1 - z * 1.7)) / 3;
 /** Gövdenin zemine ve bariyere sürtünmesi: normalde ve takla atarken */
 const BODY_FRICTION = 0.25, ROLL_FRICTION = 0.9;
+/** İki pedal da boşken lastiğin sessizce taşıdığı ek kayma (m/s): gazı kesince viraj izi ve dumanı fren gibi görünmesin */
+const COAST_SLACK = 2.5;
 const spot = new Vector3();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -43,6 +45,8 @@ export class CarPhysics {
   readonly surface = [0, 0, 0, 0];
   /** Lastiğin zemine sürtünme hızı (m/s); tutunurken 0. Duman, toz ve iz bundan çıkar, sürüşü etkilemez. */
   readonly slide = [0, 0, 0, 0];
+  /** 1 = gaz da fren de boş, araba kendi kendine yavaşlıyor; pedala basıldıkça 0'a iner. Yalnız efektler okur. */
+  coasting = 0;
   steerAngle = 0;
   /** Bu hızda direksiyonun açabileceği en büyük açı */
   steerLimit = 0.5;
@@ -177,7 +181,7 @@ export class CarPhysics {
     this.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.steerInput = this.steerAngle = this.speed = 0;
+    this.steerInput = this.steerAngle = this.speed = this.coasting = 0;
     this._slipAngle = this._wheelSpin = this._grassRatio = 0;
     this._locked = false;
     this.shake = this.rough = this.latG = this.swingSide = this.swing = 0;
@@ -246,6 +250,8 @@ export class CarPhysics {
     // Pedala basılmıyorken: motor freni, neredeyse duruyorsa sabit tut (yokuşta kaymasın)
     const coast = throttle === 0 && brake === 0 && speedAbs < 0.4 ? 1500 : engineBrake;
 
+    this.coasting = input.handbrake ? 0 : clamp(1 - 4 * Math.max(input.throttle, input.brake), 0, 1);
+
     const drivesFront = cfg.drivetrain === 'FWD';
     const at = body.translation();
     let grounded = 0, grass = 0, sideForce = 0, maxSpin = 0;
@@ -284,9 +290,8 @@ export class CarPhysics {
       if (engine !== 0) grip *= Math.sqrt(1 - Math.min(0.8, (demand * T.powerSlide) ** 2));
       vehicle.setWheelFrictionSlip(i, grip);
 
-      const brakeForce =
-        (brake * (front ? B.biasFront : 1 - B.biasFront)) / 2 +
-        (driven ? coast / 2 : 0) + (locked ? B.handbrake / 2 : 0);
+      const pedalForce = (brake * (front ? B.biasFront : 1 - B.biasFront)) / 2;
+      const brakeForce = pedalForce + (driven ? coast / 2 : 0) + (locked ? B.handbrake / 2 : 0);
       vehicle.setWheelEngineForce(i, engine);
       vehicle.setWheelBrake(i, brakeForce * dt); // Rapier'de fren, adım başına impulstur
       if (front) vehicle.setWheelSteering(i, this.steerAngle);
@@ -303,8 +308,9 @@ export class CarPhysics {
         const roll = Math.abs(along * Math.cos(turn) + across * Math.sin(turn));
         const side = Math.abs(across * Math.cos(turn) - along * Math.sin(turn));
         // Yanda: lastiğin esneyerek taşıdığı açının üstü. Boyda: kilit, patinaj ya da tutunma sınırına dayanan fren (ABS yok).
-        const scrub = Math.max(0, side - ((grip * load) / cornering) * Math.max(speedAbs, 1.5));
-        const drag = locked ? roll : Math.max(Math.abs(patinaj), 0.35 * roll * clamp((brakeForce / (grip * load) - 0.55) / 0.35, 0, 1));
+        // Motor freni sayılmaz: virajda yükü boşalan iç tekerlek gazı kesince fren izi bırakıyordu.
+        const scrub = Math.max(0, side - ((grip * load) / cornering) * Math.max(speedAbs, 1.5) - COAST_SLACK * this.coasting);
+        const drag = locked ? roll : Math.max(Math.abs(patinaj), 0.35 * roll * clamp((pedalForce / (grip * load) - 0.55) / 0.35, 0, 1));
         this.slide[i] = Math.hypot(scrub, drag);
       }
       const rolling = locked && contact ? 0 : (vLong + patinaj) / this.wheels[i].radius;

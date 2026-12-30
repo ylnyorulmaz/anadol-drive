@@ -1,17 +1,19 @@
 import { Vector3 } from 'three';
 import type { Race } from '../race/Race';
 import type { Car } from '../vehicle/Car';
+import { rng } from '../world/textures';
 import type { NodeCounter } from './EngineVoice';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 // En yüksek ses düzeyleri. Motorun orta frekanslarıyla kıyaslanarak ayarlandı: tam gazda da duyulurlar, onu örtmezler.
-const TYRE_SQUEAL = 1.5;
-const TYRE_SCRUB = 0.5;
+const TYRE_SQUEAL = 1.75;
+const TYRE_SCRUB = 0.58;
 const ROAD = 0.4;
 const WIND = 0.4;
 const GRASS = 0.6;
 const RATTLE = 1.2;
+const GRAVEL = 0.5;
 
 /** Bellek içinde prosedürel pembe gürültü tamponu üretir (ses dosyası yok) */
 function createPinkNoiseBuffer(ctx: AudioContext, seconds = 2.5): AudioBuffer {
@@ -41,6 +43,20 @@ function createPinkNoiseBuffer(ctx: AudioContext, seconds = 2.5): AudioBuffer {
   return buf;
 }
 
+/** Kaportanın altına seken taşlar: seyrek, her biri başka tonda kısa çınlamalar */
+function createGravelBuffer(ctx: AudioContext, seconds = 2.3): AudioBuffer {
+  const sr = ctx.sampleRate, len = Math.floor(sr * seconds), buf = ctx.createBuffer(1, len, sr), data = buf.getChannelData(0);
+  const r = rng(41);
+  for (let n = 0; n < seconds * 46; n++) {
+    const at = Math.floor(r() * len), freq = 700 + r() * r() * 3600, tau = 0.0015 + 0.004 * r(), level = 0.15 + 0.85 * r() ** 3;
+    for (let i = 0; i < tau * 7 * sr; i++) {
+      const t = i / sr;
+      data[(at + i) % len] += level * Math.exp(-t / tau) * Math.sin(2 * Math.PI * freq * t);
+    }
+  }
+  return buf;
+}
+
 /** Yumuşak vuruşlu, sönen tek nota (bitiş melodisi ve menü tıkı) */
 export function playNote(ctx: BaseAudioContext, to: AudioNode, freq: number, delay: number, duration: number, level: number, counter?: NodeCounter) {
   const at = ctx.currentTime + delay;
@@ -65,10 +81,10 @@ export function playNote(ctx: BaseAudioContext, to: AudioNode, freq: number, del
 
 /**
  * Motor dışındaki tüm sürüş ve yarış sesleri (tamamı gerçek zamanlı Web Audio sentezi):
- * - Lastik: ötme (perdesi oynayan iki ton + dar gürültü) ve sürtme (slipAngle, wheelSpin, locked; grounded === 0 iken susar)
+ * - Lastik: ötme (sağda ve solda perdesi ayrı oynayan tonlar + dar gürültü) ve sürtme (slipAngle, wheelSpin, locked; grounded === 0 iken susar)
  * - Yol uğultusu
  * - Rüzgâr (hızın karesiyle artar)
- * - Çimde hışırtı (grassRatio)
+ * - Çimde hışırtı ve kaportaya seken taşlar (grassRatio)
  * - Zangırdama (shake: titreyen sac ve torpido)
  * - Çarpışma (ani hız değişiminden metalik darbe)
  * - Geri sayım bipleri (3 kısa + 1 uzun start) ve bitiş çizgisi melodisi (ilk üçe girene daha uzunu)
@@ -99,6 +115,7 @@ export class Effects {
   // Çim hışırtısı
   private readonly grassBp: BiquadFilterNode;
   private readonly grassGain: GainNode;
+  private readonly gravelGain: GainNode;
 
   // Zangırdama
   private readonly rattleGain: GainNode;
@@ -136,11 +153,19 @@ export class Effects {
       return s;
     };
 
-    // --- 1) Lastik ötmesi: sıcak kauçuk uluması (tiz çığlık yok, 2200 Hz LP korumalı) ---
+    /** Aynı gürültünün iki ayrı yeri sol ve sağ kulağa: rüzgâr ve yol tek noktadan değil çevreden gelir */
+    const wideNoise = (offset: number) => {
+      const merge = track(ctx.createChannelMerger(2));
+      loopNoise(this.pinkBuf, offset).connect(merge, 0, 0);
+      loopNoise(this.pinkBuf, (offset + 1.55) % 3.1).connect(merge, 0, 1);
+      return merge;
+    };
+
+    // --- 1) Lastik ötmesi: kauçuk uluması (3600 Hz üstü kesik, tiz çığlık yok) ---
     const tyreNoise = loopNoise(this.pinkBuf, 0.13);
     const tyreLp = track(ctx.createBiquadFilter());
     tyreLp.type = 'lowpass';
-    tyreLp.frequency.value = 2200;
+    tyreLp.frequency.value = 3600;
     tyreLp.Q.value = 0.7;
 
     this.tyreBp1 = track(ctx.createBiquadFilter());
@@ -168,26 +193,32 @@ export class Effects {
     tyreNoise.connect(this.tyreBp2);
     this.tyreBp1.connect(tyreLp);
     this.tyreBp2.connect(tyreLp);
-    // Ötmenin tonu: iki üçgen dalga, perdesi gürültüyle rastgele oynar ki düdük gibi durmasın
-    const wobble = track(ctx.createBiquadFilter());
-    wobble.type = 'lowpass';
-    wobble.frequency.value = 24;
-    const wobbleDepth = track(ctx.createGain());
-    wobbleDepth.gain.value = 420;
-    tyreNoise.connect(wobble);
-    wobble.connect(wobbleDepth);
-    for (const level of [0.085, 0.05]) {
-      const tone = track(ctx.createOscillator());
-      tone.type = 'triangle';
-      wobbleDepth.connect(tone.frequency);
-      const toneGain = track(ctx.createGain());
-      toneGain.gain.value = level;
-      tone.connect(toneGain);
-      toneGain.connect(tyreLp);
-      tone.start();
-      this.tyreTones.push(tone);
-      this.lfos.push(tone);
+    // Ötmenin tonu: sağda ve solda birer çift. Kauçuk yere yapışıp koptukça perde titrer; iki yanın titreyişi ayrı.
+    const tones = track(ctx.createChannelMerger(2));
+    for (const [side, offset, tune] of [[0, 0.13, 1], [1, 1.9, 1.045]] as const) {
+      const source = side ? loopNoise(this.pinkBuf, offset) : tyreNoise;
+      const wobble = track(ctx.createBiquadFilter());
+      wobble.type = 'lowpass';
+      wobble.frequency.value = 55;
+      const wobbleDepth = track(ctx.createGain());
+      wobbleDepth.gain.value = 330;
+      source.connect(wobble);
+      wobble.connect(wobbleDepth);
+      for (const level of [0.075, 0.042]) {
+        const tone = track(ctx.createOscillator());
+        tone.type = 'sawtooth';
+        tone.detune.value = 1200 * Math.log2(tune);
+        wobbleDepth.connect(tone.frequency);
+        const toneGain = track(ctx.createGain());
+        toneGain.gain.value = level;
+        tone.connect(toneGain);
+        toneGain.connect(tones, 0, side);
+        tone.start();
+        this.tyreTones.push(tone);
+        this.lfos.push(tone);
+      }
     }
+    tones.connect(tyreLp);
     tyreLp.connect(this.tyreSquealGain);
     this.tyreSquealGain.connect(destination);
 
@@ -196,7 +227,7 @@ export class Effects {
     this.tyreScrubGain.connect(destination);
 
     // --- 2) Yol uğultusu ---
-    const roadNoise = loopNoise(this.pinkBuf, 0.4);
+    const roadNoise = wideNoise(0.4);
     this.roadLp = track(ctx.createBiquadFilter());
     this.roadLp.type = 'bandpass';
     this.roadLp.frequency.value = 105;
@@ -209,7 +240,7 @@ export class Effects {
     this.roadGain.connect(destination);
 
     // --- 3) Rüzgâr (hızın karesiyle artar) ---
-    const windNoise = loopNoise(this.pinkBuf, 1.3);
+    const windNoise = wideNoise(1.3);
     this.windBp = track(ctx.createBiquadFilter());
     this.windBp.type = 'bandpass';
     this.windBp.frequency.value = 290;
@@ -222,7 +253,7 @@ export class Effects {
     this.windGain.connect(destination);
 
     // --- 4) Çim hışırtısı (pembe gürültüyle doğal toprak/ot dokusu) ---
-    const grassNoise = loopNoise(this.pinkBuf, 0.9);
+    const grassNoise = wideNoise(0.9);
     this.grassBp = track(ctx.createBiquadFilter());
     this.grassBp.type = 'bandpass';
     this.grassBp.frequency.value = 920;
@@ -248,6 +279,11 @@ export class Effects {
     this.grassBp.connect(grassFlutter);
     grassFlutter.connect(this.grassGain);
     this.grassGain.connect(destination);
+
+    this.gravelGain = track(ctx.createGain());
+    this.gravelGain.gain.value = 0;
+    loopNoise(createGravelBuffer(ctx)).connect(this.gravelGain);
+    this.gravelGain.connect(destination);
 
     // --- 5) Zangırdama: gövde sacı saniyede ~19 kez vurur, torpido ve kapı fitilleri ona düzensiz karşılık verir ---
     const rattleNoise = loopNoise(this.pinkBuf, 0.65);
@@ -304,7 +340,8 @@ export class Effects {
     } else {
       const absSlip = Math.abs(phys.slipAngle);
       // Lastik tutunma sınırına (~0,15 rad) yaklaşırken ötmeye başlar, kaydıkça bağırır
-      const slipTerm = clamp((absSlip - 0.07) / 0.3, 0, 1) * clamp((speedMag - 2.5) / 10, 0, 1);
+      // İki pedal da boşken eşik yükselir: gazı kesmek fren gibi ötmesin, ötme gerçek kaymaya kalsın
+      const slipTerm = clamp((absSlip - 0.07 - 0.08 * phys.coasting) / 0.3, 0, 1) * clamp((speedMag - 2.5) / 10, 0, 1);
       const lockTerm = phys.locked ? clamp((speedMag - 1.5) / 11, 0, 1) * 0.92 : 0;
       const spinTerm = phys.wheelSpin * clamp(0.45 + speedMag / 22, 0.45, 1);
 
@@ -314,8 +351,8 @@ export class Effects {
       // Kayma arttıkça lastik perdesi yumuşakça yükselir (kulak tırmalamadan)
       const pitchShift = clamp(speedMag / 38, 0, 1) * 140 + squealIntensity * 170 + spinTerm * 95;
       this.tyreBp1.frequency.setTargetAtTime(640 + pitchShift, now, 0.035);
-      this.tyreTones[0].frequency.setTargetAtTime(610 + pitchShift, now, 0.05);
-      this.tyreTones[1].frequency.setTargetAtTime(905 + pitchShift * 1.4, now, 0.05);
+      this.tyreTones.forEach((tone, i) =>
+        tone.frequency.setTargetAtTime(i % 2 ? 905 + pitchShift * 1.4 : 610 + pitchShift, now, 0.05));
       this.tyreBp2.frequency.setTargetAtTime(1220 + pitchShift * 1.25, now, 0.035);
       this.tyreScrubBp.frequency.setTargetAtTime(290 + speedMag * 5.5 + spinTerm * 140, now, 0.035);
 
@@ -340,6 +377,8 @@ export class Effects {
       : 0;
     this.grassBp.frequency.setTargetAtTime(680 + clamp(speedMag / 25, 0, 1) * 650, now, 0.045);
     this.grassGain.gain.setTargetAtTime(grassLevel, now, 0.045);
+    const gravelLevel = phys.grounded > 0 ? phys.grassRatio * clamp((speedMag - 3) / 20, 0, 1) * GRAVEL * (cameraMode === 2 ? 1.25 : 1) : 0;
+    this.gravelGain.gain.setTargetAtTime(gravelLevel, now, 0.06);
 
     // --- Zangırdama: içeride daha gürültülü ---
     this.rattleGain.gain.setTargetAtTime(phys.shake * RATTLE * (cameraMode === 2 ? 1.4 : 1), now, 0.08);
@@ -403,6 +442,11 @@ export class Effects {
     };
     thudOsc.start(now);
     thudOsc.stop(now + dur + 0.01);
+
+    // Sac çınlaması: birbirine uymayan üç ton, sertleştikçe uzar
+    for (const [freq, level] of [[412, 0.1], [967, 0.07], [1730, 0.045]] as const) {
+      playNote(ctx, this.destination, freq * (0.94 + Math.random() * 0.12), 0.002, 0.25 + severity * 0.55, level * severity, this.counter);
+    }
 
     // 2) Tok metalik darbe (sıcak pembe gürültü + orta frekans rezonansları)
     const noise = ctx.createBufferSource();

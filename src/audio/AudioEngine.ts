@@ -3,6 +3,7 @@ import type { Race } from '../race/Race';
 import type { Car } from '../vehicle/Car';
 import { getEngineProfile } from './engineProfiles';
 import { Effects, playNote } from './Effects';
+import { rng } from '../world/textures';
 import { EngineVoice, type NodeCounter } from './EngineVoice';
 import workletUrl from './engine-worklet.js?url';
 
@@ -11,9 +12,43 @@ const MAX_RIVAL_VOICES = 3;
 const RIVAL_MAX_DIST = 165;
 const RIVAL_GAIN = 0.38;
 const SPEED_OF_SOUND = 343;
+/** Çevreden dönen yankının payı: dışarıda ve kokpitte */
+const ROOM = 0.34, ROOM_CABIN = 0.16;
 const RIVAL_PITCH_OFFSETS = [0.968, 0.986, 1.013, 1.028, 1.042];
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+/**
+ * Açık havadaki pistin yankısı: yoldan ve korkuluktan dönen birkaç erken yansıma, ardından tepelerden gelen kısa kuyruk.
+ * Sol ve sağ kulak ayrı üretilir, tek noktadan çıkan motor sesi böylece çevreye yayılır.
+ */
+function createRoom(ctx: AudioContext, seconds = 0.5): AudioBuffer {
+  const sr = ctx.sampleRate, len = Math.floor(sr * seconds), buf = ctx.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const data = buf.getChannelData(c), r = rng(23 + c);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const open = 0.12 + 0.5 * Math.exp(-t / 0.07); // kuyruk uzadıkça koyulaşır
+      low += (r() * 2 - 1 - low) * open;
+      data[i] = low * Math.min(1, t / 0.012) * Math.exp(-t / 0.095) * 0.09;
+    }
+    for (const [ms, level] of c ? [[7.9, 0.5], [17.3, -0.3], [31.1, 0.22], [52, -0.12]] : [[6.1, 0.5], [13.7, -0.32], [26.9, 0.24], [44, -0.13]]) {
+      data[Math.floor((ms / 1000) * sr)] += level;
+    }
+  }
+  return buf;
+}
+
+const CLIP_RANGE = 2;
+function softClipCurve() {
+  const curve = new Float32Array(4097), knee = 0.75, top = 0.97;
+  for (let i = 0; i < curve.length; i++) {
+    const x = ((i / (curve.length - 1)) * 2 - 1) * CLIP_RANGE, a = Math.abs(x);
+    curve[i] = Math.sign(x) * (a < knee ? a : knee + (top - knee) * Math.tanh((a - knee) / (top - knee)));
+  }
+  return curve;
+}
 
 interface RivalSlot {
   car: Car | null;
@@ -42,6 +77,7 @@ export class AudioEngine {
   /** Menü tıkları: oyun duraklayınca susan ana kazançtan geçmez */
   private uiGain: GainNode | null = null;
   private warmthNodes: AudioNode[] = [];
+  private room: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private workletReady = false;
   private initStarted = false;
@@ -199,20 +235,20 @@ export class AudioEngine {
       const master = ctx.createGain();
       master.gain.value = this.targetMasterLevel();
 
-      // Sıcak ana EQ zinciri: gövdeyi dolgunlaştırır, kulak yoran 2.5 kHz+ sertliği yumuşatır
+      // Ana EQ zinciri: gövdeyi dolgunlaştırır, 3 kHz üstünü biraz yumuşatır ama boğmaz
       const lowShelf = ctx.createBiquadFilter();
       lowShelf.type = 'lowshelf';
       lowShelf.frequency.value = 135;
-      lowShelf.gain.value = 2.8;
+      lowShelf.gain.value = 2.5;
 
       const highShelf = ctx.createBiquadFilter();
       highShelf.type = 'highshelf';
-      highShelf.frequency.value = 2200;
-      highShelf.gain.value = -5.0;
+      highShelf.frequency.value = 3200;
+      highShelf.gain.value = -3;
 
       const masterLp = ctx.createBiquadFilter();
       masterLp.type = 'lowpass';
-      masterLp.frequency.value = 4400;
+      masterLp.frequency.value = 9500;
       masterLp.Q.value = 0.65;
 
       // Limiter olarak DynamicsCompressor
@@ -223,20 +259,42 @@ export class AudioEngine {
       comp.attack.value = 0.003;
       comp.release.value = 0.08;
 
+      // Yankıya bas girmez: motorun gövdesi ortada ve net kalır
+      const echoHp = ctx.createBiquadFilter();
+      echoHp.type = 'highpass';
+      echoHp.frequency.value = 280;
+      const echo = ctx.createConvolver();
+      echo.normalize = false;
+      echo.buffer = createRoom(ctx);
+      const room = ctx.createGain();
+      room.gain.value = ROOM;
+      master.connect(echoHp);
+      echoHp.connect(echo);
+      echo.connect(room);
+      room.connect(lowShelf);
+
       master.connect(lowShelf);
       lowShelf.connect(highShelf);
       highShelf.connect(masterLp);
       masterLp.connect(comp);
-      comp.connect(ctx.destination);
+      // Limitleyicinin kaçırdığı kısa tepeler cızırdamasın: 0.75 üstü yumuşakça 0.97'ye yaslanır
+      const trim = ctx.createGain();
+      trim.gain.value = 1 / CLIP_RANGE;
+      const softClip = ctx.createWaveShaper();
+      softClip.curve = softClipCurve();
+      comp.connect(trim);
+      trim.connect(softClip);
+      softClip.connect(ctx.destination);
       const ui = ctx.createGain();
       ui.gain.value = this.uiLevel();
       ui.connect(comp);
-      this.warmthNodes = [lowShelf, highShelf, masterLp];
-      this.counter.add(6);
+      this.warmthNodes = [echoHp, echo, room, lowShelf, highShelf, masterLp, trim, softClip];
+      this.counter.add(11);
 
       this.ctx = ctx;
       this.masterGain = master;
       this.uiGain = ui;
+      this.room = room;
       this.limiter = comp;
       this.effects = new Effects(ctx, master, this.counter);
       this.workletReady = true;
@@ -255,7 +313,7 @@ export class AudioEngine {
   }
 
   private targetMasterLevel(): number {
-    return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.7 : 0;
+    return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.58 : 0;
   }
 
   private uiLevel(): number {
@@ -296,6 +354,10 @@ export class AudioEngine {
 
     // 1) Dinleyici konumu, yönü ve hızı (Three.js kamerası)
     this.updateListener(dt, camera, cameraMode !== this.lastCameraMode);
+
+    if (cameraMode !== this.lastCameraMode) {
+      this.room?.gain.setTargetAtTime(cameraMode === 2 ? ROOM_CABIN : ROOM, this.ctx.currentTime, 0.05);
+    }
 
     // 2) Araç değiştiyse eski oyuncu motorunu söküp yenisini kur
     if (car !== this.lastCar || cfg.id !== this.lastCarId) {
@@ -604,7 +666,7 @@ export class AudioEngine {
     this.limiter?.disconnect();
     if (this.masterGain) this.counter.add(-(3 + this.warmthNodes.length));
     this.warmthNodes = [];
-    this.masterGain = this.uiGain = null;
+    this.masterGain = this.uiGain = this.room = null;
     this.limiter = null;
     if (this.ctx) {
       void this.ctx.close();

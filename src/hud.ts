@@ -70,9 +70,12 @@ export class Hud {
       Object.assign(document.createElement('a'), { textContent: text, href: url, target: '_blank', rel: 'noopener' }))));
   }
 
-  /** Yükleme bitti */
+  /** Yükleme bitti: ekran sönünce tamamen gizlenir ki animasyonu arkada pil yemesin */
   ready() {
-    $('#loading').classList.add('done');
+    const el = $('#loading');
+    showProgress(1);
+    el.classList.add('done');
+    setTimeout(() => { el.hidden = true; }, 700);
   }
 
   /** Göstergeler yalnızca sürüş varken görünür */
@@ -130,8 +133,17 @@ export class Hud {
   }
 }
 
+/** Yükleme çubuğu, 0..1 */
+export function showProgress(part: number) {
+  const bar = $('#loading-bar');
+  bar.setAttribute('aria-valuenow', String(Math.round(part * 100)));
+  (bar.firstElementChild as HTMLElement).style.transform = `translateX(${(part - 1) * 100}%)`;
+}
+
 export function showError(message: string) {
   const el = $('#loading');
+  el.hidden = false;
   el.classList.remove('done');
-  el.textContent = message;
+  el.classList.add('failed');
+  $('#loading-text').textContent = message;
 }

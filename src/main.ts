@@ -4,7 +4,7 @@ import './style.css';
 import { AudioEngine } from './audio/AudioEngine';
 import { CAMERA_NAMES, CameraRig } from './cameras';
 import { carsConfig } from './carsConfig';
-import { Hud, showError } from './hud';
+import { Hud, showError, showProgress } from './hud';
 import { Input, type LookInput } from './input';
 import { Menu } from './menu';
 import { Race, RACE } from './race/Race';
@@ -30,7 +30,12 @@ async function start() {
   renderer.shadowMap.type = PCFShadowMap;
 
   // Bütün araçlar baştan yüklenir, geçiş anında olur.
-  const [, , ...models] = await Promise.all([RAPIER.init(), simplifierReady, ...carsConfig.map((c) => CarModel.load(c))]);
+  const parts = carsConfig.map(() => 0);
+  const loaded = (i: number) => (part: number) => {
+    parts[i] = part;
+    showProgress((parts.reduce((a, b) => a + b, 0) / parts.length) * 0.9); // kalanı pistin kurulması
+  };
+  const [, , ...models] = await Promise.all([RAPIER.init(), simplifierReady, ...carsConfig.map((c, i) => CarModel.load(c, loaded(i)))]);
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(55, 1, 0.1, 5000);

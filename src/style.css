@@ -6,11 +6,37 @@ body, button { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; co
 [hidden] { display: none !important; }
 #hud.showcase { visibility: hidden; opacity: 0; pointer-events: none; }
 
+/* Yükleme ekranı. Yalnız transform oynar: modeller kurulurken sayfa donsa da araba akmaya devam eder. */
 #loading {
-  position: fixed; inset: 0; display: grid; place-items: center; background: var(--dark);
-  font-size: 18px; transition: opacity .6s; padding: 24px; text-align: center;
+  --road: 24%; --car: min(300px, 44vw, 62vh);
+  position: fixed; inset: 0; overflow: hidden; transition: opacity .6s;
+  background: linear-gradient(#123f63, #2f7f96 26%, #dd7378 52%, #f7a556 66%, #ffd883 78%);
 }
 #loading.done { opacity: 0; pointer-events: none; }
+#loading .sun { position: absolute; left: 50%; bottom: 30%; width: min(38vh, 46vw); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #fff0b8; box-shadow: 0 0 90px 40px rgb(255 226 140 / .55); }
+#loading .hills { position: absolute; overflow: visible; left: 0; bottom: calc(var(--road) - 1px); width: 100%; height: 34%; }
+#loading .road { position: absolute; inset: auto 0 0; height: var(--road); background: #453a52; border-top: 6px solid #fff1d6; box-sizing: border-box; overflow: hidden; }
+#loading .dashes { position: absolute; left: 0; top: 52%; width: calc(100% + 120px); height: 7px; background: repeating-linear-gradient(90deg, #ffd23f 0 64px, transparent 64px 120px); animation: road .42s linear infinite; }
+#loading .ride { position: absolute; left: 50%; bottom: calc(var(--road) - 5%); width: var(--car); aspect-ratio: 300 / 110; transform: translateX(-50%); }
+#loading .shell { position: absolute; inset: 0; animation: rattle .34s linear infinite; }
+#loading .wheel { position: absolute; left: 11.4%; bottom: 0; width: 14.6%; animation: wheel .5s linear infinite; }
+#loading .wheel.front { left: 72.7%; }
+#loading .board { position: absolute; left: 0; right: 0; top: max(9vh, env(safe-area-inset-top)); padding: 0 24px; text-align: center; text-shadow: 0 2px 12px rgb(13 40 66 / .55); }
+#loading b { display: block; font-size: clamp(28px, 6vw, 52px); line-height: 1.1; }
+#loading p { margin: 10px 0 14px; font-size: 18px; }
+#loading-bar { width: min(320px, 70vw); height: 12px; margin: auto; border-radius: 6px; background: rgb(13 40 66 / .5); overflow: hidden; }
+#loading-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #e23d2e, #ffd23f); transform: translateX(-100%); transition: transform .35s; }
+#loading.failed .ride, #loading.failed #loading-bar { visibility: hidden; }
+#loading.failed .dashes { animation: none; }
+@keyframes road { to { transform: translateX(-120px); } }
+@keyframes wheel { to { transform: rotate(1turn); } }
+@keyframes rattle {
+  0%, 100% { transform: translateY(0); }
+  20% { transform: translateY(-1.6%) rotate(-.5deg); }
+  45% { transform: translateY(.8%) rotate(.35deg); }
+  70% { transform: translateY(-1%) rotate(.4deg); }
+}
+@media (prefers-reduced-motion: reduce) { #loading :is(.dashes, .shell, .wheel) { animation: none; } }
 
 /* Düğmeler */
 button { border: 0; border-radius: 8px; background: var(--panel); font-size: 14px; cursor: pointer; }
@@ -146,7 +172,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   & #count { font-size: 72px; }
   & #touch {
     position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
-    bottom: max(20px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; pointer-events: none;
+    bottom: max(20px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
   }
   & .pad { display: flex; gap: 10px; pointer-events: auto; touch-action: none; }
   & .pad > div {
@@ -155,14 +181,17 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   }
   & .pad svg { width: 40px; fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   & .pad .gas { background: rgb(242 162 58 / .55); }
+  & .pedals { flex-wrap: wrap; width: 174px; }
+  & .pad .hand { width: 100%; height: 52px; }
   & .pad .on { background: var(--amber); color: var(--dark); border-color: var(--ink); }
   & .pad .on svg { stroke: var(--dark); }
   & #screens { padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   & .panel button { min-height: 44px; }
 }
 @media (orientation: portrait) {
-  .touch #gauge { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 104px); }
+  .touch #gauge { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 166px); }
   .touch .pad > div { width: 76px; }
+  .touch .pedals { width: 162px; }
   .touch #menu { flex-direction: column; align-items: flex-end; }
   .touch #screens { align-items: flex-end; }
   .touch #rotate {
