@@ -18,6 +18,15 @@
         </dl>
       </div>
 
+      <div id="trip" hidden>
+        <div class="left"><span>Varışa</span><b id="left"></b></div>
+        <dl>
+          <dt>Süre</dt><dd id="trip-time"></dd>
+          <dt>Sollama</dt><dd id="passed"></dd>
+          <dt>Çarpma</dt><dd id="hits"></dd>
+        </dl>
+      </div>
+
       <div id="menu">
         <div id="garage" role="group" aria-label="Araç seç"></div>
         <button id="sound" type="button" aria-pressed="true"><kbd>N</kbd>Ses</button>
@@ -30,6 +39,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V9a5 5 0 0 1 10 0v7M14.5 13l3.5 3.5 3.5-3.5" /></svg>
         <div><b>Ters yön</b><span>Arabayı çevir</span></div>
       </div>
+      <div id="tip" role="status" hidden>Sağ şeritte kal. Karşıdan gelen yoksa solla.</div>
       <div id="rotate">Telefonu yan çevir, virajı daha erken gör</div>
       <div id="flipped" role="status" hidden>Devrildin<span class="keyboard"> · <kbd>R</kbd> yola dön</span></div>
 
@@ -47,6 +57,8 @@
           <path class="red" pathLength="100" d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" />
           <path class="fill" pathLength="100" d="M 24.6 95.4 A 50 50 0 1 1 95.4 95.4" />
         </svg>
+        <div id="signal-left" class="signal" aria-hidden="true"></div>
+        <div id="signal-right" class="signal" aria-hidden="true"></div>
         <div id="gear" aria-label="Vites">1</div>
         <div id="speed">0</div>
         <div id="unit">km/h</div>
@@ -71,7 +83,7 @@
       <section data-screen="main" class="panel" aria-labelledby="m-title">
         <h1 id="m-title">Anadolu Test Pisti</h1>
         <button id="m-resume" type="button">Devam et</button>
-        <button id="m-new" type="button">Yeni yarış</button>
+        <button id="m-new" type="button">Yeni sürüş</button>
         <button id="m-restart" type="button">Baştan başla</button>
         <button id="m-settings" type="button">Ayarlar</button>
         <button id="m-controls" type="button">Kontroller</button>
@@ -80,7 +92,8 @@
       </section>
 
       <section data-screen="race" class="panel wide" aria-labelledby="race-title" hidden>
-        <h1 id="race-title">Yeni yarış</h1>
+        <h1 id="race-title">Yeni sürüş</h1>
+        <button id="o-mode" class="option" type="button"><span>Mod</span><span class="value"></span></button>
         <div id="cards" role="radiogroup" aria-label="Araba"></div>
         <p id="blurb"></p>
         <div id="colors" role="radiogroup" aria-label="Renk">
@@ -90,7 +103,7 @@
           <button id="o-stripe" class="option" type="button"><span>Şerit</span><span class="value"></span></button>
           <button id="o-number" class="option" type="button"><span>Numara</span><span class="value"></span></button>
         </div>
-        <button id="o-rivals" class="option" type="button"><span>Rakipler</span><span class="value"></span></button>
+        <button id="o-route" class="option" type="button"><span>Yol</span><span class="value"></span></button>
         <div class="halves">
           <button id="o-level" class="option" type="button"><span>Zorluk</span><span class="value"></span></button>
           <button id="o-laps" class="option" type="button"><span>Tur</span><span class="value"></span></button>
@@ -135,7 +148,7 @@
         <p id="my-best"></p>
         <ol id="table"></ol>
         <button id="again" class="primary" type="button">Yeniden yarış</button>
-        <button id="r-new" type="button">Yeni yarış</button>
+        <button id="r-new" type="button">Yeni sürüş</button>
         <button id="r-menu" type="button">Ana menü</button>
       </section>
     </div>

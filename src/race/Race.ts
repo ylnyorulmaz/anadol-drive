@@ -55,9 +55,17 @@ export interface Racer {
   finish: number | null;
 }
 
+/** Sonu olan sürüş: yarış ya da yol. Ses ve menü ikisini aynı gözle görür. */
+export interface Session {
+  readonly state: 'countdown' | 'running' | 'finished';
+  readonly time: number;
+  /** Oyuncunun yeri, 1'den başlar */
+  readonly place: number;
+}
+
 const HOLD: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: true };
 
-export class Race {
+export class Race implements Session {
   state: 'countdown' | 'running' | 'finished' = 'countdown';
   time = -RACE.countdown;
   readonly racers: Racer[];
@@ -165,6 +173,10 @@ export class Race {
   standings(): Racer[] {
     return [...this.racers].sort((a, b) =>
       a.finish !== null || b.finish !== null ? (a.finish ?? Infinity) - (b.finish ?? Infinity) : b.progress - a.progress);
+  }
+
+  get place() {
+    return this.standings().indexOf(this.player) + 1;
   }
 
   /** Yolun ortasında en yakın boş yer. Doluysa önce geriye, sonra ileriye bakar: yan yana kalan iki araba birbirini bekletmesin. */

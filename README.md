@@ -1,6 +1,6 @@
 # Anadolu Test Pisti
 
-Tarayıcıda oynanan klasik araba yarışı. Eski arabalar zangırdar, ağır direksiyon çevirir, sert zikzakta takla atar. Kurulum yok, telefonda da çalışır.
+Tarayıcıda oynanan klasik araba yarışı ve yol sürüşü. Eski arabalar zangırdar, ağır direksiyon çevirir, sert zikzakta takla atar. Kurulum yok, telefonda da çalışır.
 
 **Oyna:** https://ylnyorulmaz.com/anadol-drive/
 
@@ -9,7 +9,10 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 ## Oyunda ne var
 
 - **Altı araba.** Rakipler de seçtiğin arabayla yarışır.
-- **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın. İstersen rakipsiz serbest sürüş.
+- **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın.
+- **Trafikli yol.** Sakin sürüş: sağ şeritte yavaş arabalar, sol şeritte karşıdan gelenler. Boşluk bulunca sollarsın. Karşı şeritte kalırsan gelen önce selektör yapar, sonra fren yapıp kenara çekilir. Varış 1,6, 4 ya da 6,5 km ileride; sonunda süren, solladığın ve çarptığın araba sayısı çıkar. Bu modda rampalar kalkar.
+- **Serbest sürüş.** Boş pist.
+- **Sinyaller.** 40 km/h'in altında direksiyonu kırınca, yolda da sollarken kendiliğinden yanar. Yarışta kapalıdır.
 - **Pist.** Yaklaşık 2,5 km kapalı devre: 10 m genişlik, yanından geçilebilen iki rampa, arka düzlükte üç kasis, viraj dışlarında korkuluk ve yön okları, iki uzun düzlüğün sonunda 150 / 100 / 50 m fren tabelaları.
 - **Rekor.** Her arabanın yarıştaki en iyi turu tarayıcıda saklanır. Çizgiyi geri geri geçmek ya da çimden kestirmek rekora yazılmaz.
 - **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
@@ -70,7 +73,7 @@ Geliştirmeye yarayan adres ekleri:
 - `?sounds`: motor seslerini canlı ayarlama paneli (yalnız `npm run dev`).
 - `?tempWheels`: modelin tekerlekleri yerine geçici tekerlekler.
 
-`npm run dev` sırasında tarayıcı konsolunda `game` nesnesi durur: `game.car`, `game.race`, `game.world`, `game.settings`...
+`npm run dev` sırasında tarayıcı konsolunda `game` nesnesi durur: `game.car`, `game.race`, `game.trip`, `game.world`, `game.settings`...
 
 ## Yayınlama
 
@@ -89,6 +92,8 @@ Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikle
 | Araba ayarı, yeni araba | `src/carsConfig.ts` |
 | Rakip sayısı, ustalığı, isimleri | `src/race/Race.ts` (`RACE`) |
 | Zorluk seviyeleri | `src/race/Race.ts` (`DIFFICULTIES`) |
+| Yol modunun trafiği ve uzunlukları | `src/road/Trip.ts` (`TRAFFIC`, `SPACING`, `ROUTES`) |
+| Sinyalin ne zaman yandığı | `src/vehicle/turnSignals.ts` |
 | Viraj okları, fren tabelaları | `src/world/signs.ts` |
 | Hazır renkler, tur seçenekleri | `src/settings.ts` (`PAINTS`, `LAP_CHOICES`) |
 | Şeritler ve numaralar | `src/vehicle/stickers.ts` |

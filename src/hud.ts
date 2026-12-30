@@ -1,4 +1,6 @@
 import type { Race } from './race/Race';
+import type { Trip } from './road/Trip';
+import type { Mode } from './settings';
 import type { CarPhysics } from './vehicle/CarPhysics';
 
 const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
@@ -87,10 +89,18 @@ export class Hud {
     text($('#camera'), name);
   }
 
-  /** Yarışta tablo görünür, araba değiştirme düğmeleri gizlenir */
-  setRacing(on: boolean) {
-    $('#race').hidden = !on;
-    $('#garage').hidden = on;
+  /** Yarışta ve yolda kendi tablosu görünür, araba değiştirme düğmeleri gizlenir */
+  setMode(mode: Mode) {
+    $('#race').hidden = mode !== 'race';
+    $('#trip').hidden = mode !== 'road';
+    $('#garage').hidden = mode !== 'free';
+    $('#wrong').hidden = true;
+  }
+
+  /** Göstergedeki sinyal okları */
+  setSignal(left: boolean, right: boolean) {
+    $('#signal-left').classList.toggle('on', left);
+    $('#signal-right').classList.toggle('on', right);
   }
 
   setSound(on: boolean) {
@@ -116,8 +126,8 @@ export class Hud {
   updateRace(race: Race | null, record = Infinity) {
     const waiting = race?.state === 'countdown', justStarted = race?.state === 'running' && race.time < 1;
     text(this.countEl, waiting ? String(Math.ceil(-race.time)) : justStarted ? 'Bas gaza!' : '');
-    $('#wrong').hidden = !race?.wrongWay;
     if (!race) return;
+    $('#wrong').hidden = !race.wrongWay;
 
     const order = race.standings(), me = race.player;
     // Yan yana giderken sıra saniyede birkaç kez değişir: yeni yer biraz sürerse yaz
@@ -131,7 +141,23 @@ export class Hud {
     text($('#best'), clock(record));
     $('#best').classList.toggle('fresh', Number.isFinite(record) && me.bestLap <= record);
   }
+
+  updateTrip(trip: Trip | null) {
+    $('#tip').hidden = !trip || trip.time > TIP_TIME;
+    if (!trip) return;
+    $('#wrong').hidden = !trip.wrongWay;
+    text($('#left'), distance(trip.left));
+    text($('#trip-time'), clock(trip.finishedAt || trip.time));
+    text($('#passed'), String(trip.passed));
+    text($('#hits'), String(trip.hits));
+  }
 }
+
+/** Yolun başında gösterilen öğüt bu kadar durur (s) */
+const TIP_TIME = 7;
+
+/** Varışa kalan: yakında metre, uzakta kilometre */
+const distance = (m: number) => (m < 995 ? `${Math.ceil(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 
 /** Yükleme çubuğu, 0..1 */
 export function showProgress(part: number) {

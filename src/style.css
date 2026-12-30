@@ -76,6 +76,22 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #best.fresh { color: var(--amber); }
 #count { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 96px; font-weight: 700; line-height: 1; text-shadow: 0 2px 18px rgb(42 29 23 / .6); pointer-events: none; }
 
+/* Yol modu */
+#trip { position: fixed; left: 24px; top: 20px; display: flex; align-items: center; gap: 18px; padding: 10px 18px; border-radius: 10px; background: var(--panel); }
+#trip .left span { display: block; font-size: 14px; opacity: .75; }
+#trip .left b { display: block; min-width: 96px; font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#trip dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 14px; }
+#trip dt { opacity: .75; }
+#trip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 46px; }
+#tip {
+  position: fixed; left: 50%; top: 24vh; transform: translateX(-50%); width: max-content; max-width: 78vw; box-sizing: border-box;
+  padding: 10px 18px; border-radius: 10px; background: var(--panel); font-size: 18px; font-weight: 600; text-align: center; pointer-events: none;
+}
+.signal { position: absolute; top: 30px; width: 20px; height: 18px; background: rgb(255 246 230 / .16); }
+#signal-left { left: 55px; clip-path: polygon(0 50%, 55% 0, 55% 28%, 100% 28%, 100% 72%, 55% 72%, 55% 100%); }
+#signal-right { right: 55px; clip-path: polygon(100% 50%, 45% 0, 45% 28%, 0 28%, 0 72%, 45% 72%, 45% 100%); }
+.signal.on { background: #ffa31a; }
+
 #wrong {
   position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
   padding: 12px 24px 12px 18px; border-radius: 12px; background: #b3261a; white-space: nowrap; pointer-events: none;
@@ -103,6 +119,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 .hint { margin: 16px 0 0; font-size: 13px; line-height: 1.9; opacity: .8; }
 .hint kbd:not(:first-child, kbd + kbd) { margin-left: 8px; }
 
+#o-mode { margin: 0 0 12px; }
 #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #cards button { margin: 0; padding: 12px; font-size: 13px; line-height: 1.45; }
 #cards b { display: block; margin-bottom: 4px; font-size: 16px; }
@@ -134,6 +151,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #my-best { margin: -10px 0 14px; font-size: 14px; }
 #table { list-style: none; margin: 0 0 12px; padding: 0; font-variant-numeric: tabular-nums; }
 #table li { display: grid; grid-template-columns: 26px 1fr auto; padding: 5px 8px; border-radius: 6px; }
+#table .fact { grid-template-columns: 1fr auto; }
 #table .me { background: var(--amber); color: var(--dark); font-weight: 600; }
 
 #corner { position: fixed; left: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -166,7 +184,11 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   & #menu button { min-height: 44px; padding: 8px 14px; }
   & #race { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); gap: 12px; padding: 6px 12px; }
   & #place { font-size: 36px; }
-  & #race dl { font-size: 12px; gap: 0 8px; }
+  & #race dl, & #trip dl { font-size: 12px; gap: 0 8px; }
+  & #trip { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); gap: 12px; padding: 6px 12px; }
+  & #trip .left span { font-size: 12px; }
+  & #trip .left b { min-width: 74px; font-size: 24px; }
+  & #tip { font-size: 16px; }
   & #gauge { right: auto; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%) scale(.62); transform-origin: 50% 100%; }
   & #gearbox, & #camera { pointer-events: none; }
   & #count { font-size: 72px; }

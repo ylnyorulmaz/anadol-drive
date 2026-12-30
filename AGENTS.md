@@ -6,7 +6,7 @@ Kod ile bu dosya çelişirse kod doğrudur; bu dosyayı aynı PR'da düzelt.
 
 ## Proje bir bakışta
 
-- Tarayıcıda klasik araba yarışı. Tek sayfa, sunucu yok, hesap yok.
+- Tarayıcıda klasik araba yarışı ve trafikli yol sürüşü. Tek sayfa, sunucu yok, hesap yok.
 - Vite 8, TypeScript 7 (`strict`), Three.js 0.188, Rapier 0.21 (`@dimforge/rapier3d-compat`), meshoptimizer. Arayüz düz HTML ve CSS, çatı (framework) yok.
 - WebGL 2 şart. Ses AudioWorklet ister; o da yalnız `https` ya da `localhost` üzerinde vardır, yoksa oyun sessiz sürer.
 - Depo herkese açık: anahtar, kişisel bilgi ve iç yazışma koyma.
@@ -43,6 +43,8 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 - Gazı kesmek fren gibi görünmez ve duyulmaz: motor freni iz, duman ya da ötme çıkarmaz (`CarPhysics.coasting`, `COAST_SLACK`), egzoz patlamaları kısa sürer (`POP_WINDOW`). Fren, el freni ve gerçek savrulma çıkarır.
 - Toprak ve çimen arabayı sarsar, direksiyonu çeker.
 - Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
+- Yol modu sakin bir sürüştür: süre baskısı ve ceza yok. Karşıdan gelen affeder, selektör yapar, `SCARE` saniye kala frenle kenara çekilir; yine de üstüne sürersen çarpar.
+- Sinyal kendiliğinden yanar, tuşu yoktur ve yarışta kapalıdır.
 - İneklerin çarpışması yoktur, kenara sıçrarlar: yarışın fiziği değişmesin diye.
 
 ## Mimari
@@ -54,11 +56,13 @@ Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Altı model
 Fizik sabit 120 Hz (`PHYSICS_DT`), çizim ekranın hızında. Her karede sırayla:
 
 1. `input.read()`: klavye ve dokunmatik, yumuşatılmış pedal.
-2. Her fizik adımı için: `race.step()` (yarış yoksa `car.physics.step()`), `physics.step()`, `race.measure()`, arabaların `capture()`'ı.
+2. Her fizik adımı için: `race.step()` ya da `trip.step()` (ikisi de yoksa `car.physics.step()`), `physics.step()`, `race.measure()` / `trip.measure()`, arabaların `capture()`'ı.
 3. `draw(alpha)`: son iki fizik pozunun arası çizilir, kamera ve gölge alanı taşınır.
-4. `tyres`, `nature`, `audio`, `hud` güncellenir.
+4. `tyres`, `nature`, sinyaller ve `lights`, `audio`, `hud` güncellenir.
 
-Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnız sahne ve menüdeki araba tanıtımı çizilir. Tek istisna sonuç ekranıdır: arkada yarış sürer.
+Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnız sahne ve menüdeki araba tanıtımı çizilir. Tek istisna sonuç ekranıdır: arkada yarış ya da yol sürer.
+
+Üç mod var (`Settings.mode`): `race`, `road`, `free`. `Race` ile `Trip` ortak `Session` arayüzünü (durum, süre, yer) uygular; ses ve menü ona bakar. İkisi aynı anda var olmaz, öteki arabalar iki modda da `rivals` dizisindedir.
 
 `race.step()` ile `physics.step()` sırası önemlidir: araba kuvvetleri dünya adımından hemen önce verilir, tur hesabı hemen sonra yapılır.
 
@@ -84,10 +88,13 @@ Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnı
 | `src/race/Race.ts` | Grid, geri sayım, tur ve sıralama, rakip listesi (`RACE`), zorluk (`DIFFICULTIES`), takılanı kurtarma |
 | `src/race/AiDriver.ts` | Rakip sürücü: viraj hızı, çizgi, sollama |
 | `src/race/wrongWay.ts` | Ters yön uyarısı |
+| `src/road/Trip.ts` | Yol modu: varış, trafik listesi (`TRAFFIC`), aralıklar (`SPACING`), arabaların ileride yeniden yola konması, sollama ve çarpma sayımı |
+| `src/road/TrafficDriver.ts` | Trafikteki sürücü: şeridinde gider, önündekini bekler, üstüne gelenden kaçar |
 | `src/vehicle/CarPhysics.ts` | Rapier araç denetleyicisi, lastik, süspansiyon, zangırdama, takla (`updateSwing`, `updateTrip`) |
 | `src/vehicle/Drivetrain.ts` | Tork eğrisi, vites, otomatik şanzıman |
 | `src/vehicle/Car.ts` | Fizik ile görseli birleştirir, pozlar arasını yumuşatır |
 | `src/vehicle/CarModel.ts` | GLB yükleme, ölçek, tekerlek ve direksiyon bağlantısı, boyalı rakip kopyası |
+| `src/vehicle/turnSignals.ts`, `CarLights.ts` | Sinyalin ne zaman yandığı; far ve sinyallerin çizimi (tek çizim çağrısı) |
 | `src/vehicle/wheelFinder.ts`, `meshSplitter.ts` | Tekerleği isimden bulur; tek parça mesh'ten ayırır |
 | `src/vehicle/cupWheels.ts`, `tempWheels.ts` | Poyraz Cup'ın kodla çizilen jantları; yedek geçici tekerlek |
 | `src/vehicle/repaint.ts`, `stickers.ts` | Boyama ve sticker, gölgelendiricide |
@@ -106,9 +113,9 @@ Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnı
 
 ### Tarayıcıda saklananlar
 
-- `anadol-drive.settings`: araba (listedeki **sırası**), tur, rakip, zorluk, vites, kamera; renk ve sticker (araba **kimliğine** göre).
+- `anadol-drive.settings`: araba (listedeki **sırası**), mod, tur, zorluk, yol uzunluğu, vites, kamera; renk ve sticker (araba **kimliğine** göre).
 - `anadol-drive.sound`: ses açık mı.
-- `anadol-drive.records`: araba **kimliği** başına yarıştaki en iyi tur (s). Tur biter bitmez yazılır. Serbest sürüşte tur tutulmaz.
+- `anadol-drive.records`: araba **kimliği** başına yarıştaki en iyi tur (s). Tur biter bitmez yazılır. Serbest sürüşte ve yolda tur tutulmaz.
 
 Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu sıfırlar. `carsConfig` listesinin ortasına araba eklemek kayıtlı araba seçimini kaydırır; yeni arabayı sona ekle.
 
@@ -124,7 +131,7 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
    - Stop lambası: adında `tail_lens` geçen mesh.
    - Cam: adında `glass` geçen malzeme (`mirror` hariç).
 4. `src/carsConfig.ts`: `CarConfig` ekle ve listenin **sonuna** koy. `model.forward` burnun baktığı eksendir. Ölçü tutmuyorsa `model.length` ver. Hangi sayı gerçek veri, hangisi tahmin, yorumda yaz.
-5. Boya: `paint.materials` ve `paint.factory` şart. Boya dokuya gömülüyse `paint.baked`, dokudaki kırmızı yalnız maskeyse `paint.keyed`. Sticker yerleri `stickers` içinde.
+5. Boya: `paint.materials` ve `paint.factory` şart. Boya dokuya gömülüyse `paint.baked`, dokudaki kırmızı yalnız maskeyse `paint.keyed`. Sticker yerleri `stickers`, far ve sinyal yerleri `lamps` içinde (sol yan, araç ekseni).
 6. `src/audio/engineProfiles.ts`: aynı `id` ile profil yaz ve `ENGINE_PROFILES` içine ekle. Unutursan hata çıkmaz, araba sessizce Atmaca SLX sesiyle çalışır.
 7. `index.html` içindeki "1 - 6" yazısını ve README'deki tabloları, tuşları ve atıfları güncelle.
 8. Denetle: tekerlekler yere basıyor mu, rakip kopyaları boyanıyor mu, kokpit kamerası nerede, dört köşeden bakınca gerçek marka kalmış mı.
@@ -152,9 +159,19 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
 
 Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. En iyi tura girmesi için pistin 8 bölümü (`SECTORS`) sırayla ve yoldan geçilmiş olmalı. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile 6 arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez.
 
+### Yol modunu ayarlamak
+
+`src/road/Trip.ts` başındaki sayılar:
+
+- `TRAFFIC`: hangi modeller, hangi yönde, hangi hızla. Toplam 5'i geçmesin, sınırlar yarıştaki 6 arabalık yerlerdir.
+- `SPACING.open` ve `BUNCHED`: karşıdan gelenlerin arasındaki boşluk, yani sollama fırsatı. Zorluğu asıl bu belirler. Gelen tek tek ve eşit aralıkla gelirse yavaş araba hiç sollanamıyor; o yüzden bir kısmı öbeklenir, araları açılır.
+- `SPAWN`, `SPAWN_AIR`: arabaların belirdiği yer. Kısaltırsan göz önünde ortaya çıkarlar. Farlar `CarLights.ts` içindeki `FADE` ile yavaşça belirir; `HEAD.least` telefonda uzaktan görünmeyi sağlar, küçültme.
+
+Araba geride kalınca silinmez, ileride yeni renkle yola konur. Rampalar bu modda `World.showRamps(false)` ile hem görüntüden hem çarpışmadan kalkar; mod bitince `clearRace()` geri koyar.
+
 ### Pisti değiştirmek
 
-`CONTROL_POINTS` değişince korkuluk, bordür, viraj tabelaları ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
+`CONTROL_POINTS` değişince korkuluk, bordür, viraj tabelaları ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, yol modunun varışı, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
 
 ### Ses
 
@@ -180,7 +197,8 @@ Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, l
 
 - Çimden kestirme gitmek yarışta ilerleme sayılır; pistin ortasındaki çayırda dönmek bile tur saydırır. Rekora yazılmaz.
 - Tabelaların çarpışması yok, yoldan çıkan araba içinden geçer.
-- Oyun kolu desteği ve ikinci pist yok.
+- Oyun kolu desteği ve ikinci pist yok. Yol modu da aynı kapalı pistte sürer, gerçek bir A'dan B'ye yol değildir.
+- Yol modunda bütün trafik tek motor sesi kullanır (`AudioEngine`, `rivals[0]`).
 - Altı modelin hepsi (yaklaşık 15 MB) menüden önce iner.
 - Depoda kod için bir `LICENSE` dosyası yok.
 

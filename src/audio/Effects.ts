@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Race } from '../race/Race';
+import type { Session } from '../race/Race';
 import type { Car } from '../vehicle/Car';
 import { rng } from '../world/textures';
 import type { NodeCounter } from './EngineVoice';
@@ -128,8 +128,8 @@ export class Effects {
   private impactCooldown = 0;
 
   // Geri sayım takibi
-  private prevRace: Race | null = null;
-  private prevRaceState: Race['state'] | null = null;
+  private prevRace: Session | null = null;
+  private prevRaceState: Session['state'] | null = null;
   private lastCountdownNum = -1;
 
   constructor(
@@ -322,7 +322,7 @@ export class Effects {
     }
   }
 
-  update(dt: number, car: Car, race: Race | null, cameraMode: number) {
+  update(dt: number, car: Car, race: Session | null, cameraMode: number) {
     if (this.disposed) return;
 
     const now = this.ctx.currentTime;
@@ -390,7 +390,7 @@ export class Effects {
     this.updateCountdown(race);
   }
 
-  private updateCollision(dt: number, car: Car, race: Race | null) {
+  private updateCollision(dt: number, car: Car, race: Session | null) {
     const p = car.physics.body.translation();
     const v = car.physics.body.linvel();
     if (this.impactCooldown > 0) this.impactCooldown -= dt;
@@ -480,7 +480,7 @@ export class Effects {
     noise.start(now, Math.random() * 1.2, dur + 0.01);
   }
 
-  private updateCountdown(race: Race | null) {
+  private updateCountdown(race: Session | null) {
     if (race !== this.prevRace) {
       this.prevRace = race;
       this.prevRaceState = race?.state ?? null;
@@ -498,7 +498,7 @@ export class Effects {
       // Start anında sıcak, uzun bip
       this.playBeep(660, 0.38, 0.14);
     } else if (race.state === 'finished' && this.prevRaceState === 'running') {
-      this.playFinish(race.standings().indexOf(race.player) + 1);
+      this.playFinish(race.place);
     }
     this.prevRaceState = race.state;
   }
