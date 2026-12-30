@@ -133,7 +133,7 @@ export class CarModel {
     copy.root.traverse((o) => {
       if (!(o instanceof Mesh) || o === copy.shadow) return;
       const m = o.material as MeshStandardMaterial;
-      if (!this.cfg.model.paint.lampBox) o.geometry = simplified(o.geometry); // Doğan zaten hafif
+      if (!this.cfg.model.paint.lampBox) o.geometry = simplified(o.geometry, this.cfg.model.keepShading); // Doğan zaten hafif
       // Gölgeyi gövde düşürsün yeter; küçük parçalar gölge haritasını boşuna doldurmasın
       if (o.geometry.attributes.position.count < 1500) o.castShadow = false;
       if (m !== this.tintedGlass && m !== this.brakeLamp && !paint.materials.test(m.name)) return;

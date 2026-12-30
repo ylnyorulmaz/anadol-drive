@@ -33,6 +33,8 @@ export interface CarConfig {
     /** Oyuncunun ve rakiplerin boyanacağı malzemeler */
     paint: PaintConfig;
     stickers: StickerSpots;
+    /** Rakip kopyaları sadeleştirilirken yüzey yönleri korunsun (bkz. simplify.ts) */
+    keepShading?: boolean;
     /** Camları opak boyanmış modelde cam bölgeleri: doku pikseli cinsinden çokgenler */
     paintedGlass?: { textureSize: number; polygons: [number, number][][] };
   };
@@ -364,5 +366,115 @@ const murat131: CarConfig = {
   },
 };
 
-/** Sıra, ekrandaki düğmelerin ve 1 / 2 / 3 / 4 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
-export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup, murat131];
+/**
+ * Yüksek devirli, güçlü, arkadan itişli. Gerçek veriler (model E30 M3 kasası):
+ * 2302 cc, 4 silindir 16 supap, 200 PS @ 6750, 240 Nm @ 4750, 1200 kg, 0-100 6,7 sn, 235 km/h;
+ * 5 ileri 3.72 / 2.40 / 1.77 / 1.26 / 1, geri 4.23, ayna-mahruti 3.25; CdA 0,62 m²; 205/55 VR 15; 4345 x 1680 x 1370 mm,
+ * dingil 2562, iz 1412 / 1433 mm (BMW teknik veri föyü, e30mpower.com, 7-forum.com); ön aks yükü %52 (carfolio.com).
+ * Tahmin: tork eğrisinin biçimi, devir kesici, lastik, yay, zangırdama ve takla eşikleri. Kütleye sürücü eklendi.
+ */
+const bavyera16v: CarConfig = {
+  id: 'bavyera-16v',
+  name: 'Bavyera 16V',
+  blurb: 'Güçlü ve yüksek devirli. Gaza virajda dikkatli bas.',
+  modelPath: 'models/bavyera-16v/bavyera-16v.glb',
+  drivetrain: 'RWD',
+  credit: {
+    text: 'Bavyera 16V modeli: ROH3D (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158',
+  },
+  model: {
+    forward: '+z',
+    paint: { materials: /^bv_paint/, factory: 0xe9e8e2, keyed: true },
+    stickers: { door: { z: 0.2, y: 0.62, r: 0.2 }, roofZ: -0.75, hoodZ: 1.4, sillY: 0.33 },
+  },
+
+  mass: 1260,
+  comHeight: 0.47,
+  comForward: 0.04,
+  inertia: { x: 1700, y: 1780, z: 460 },
+  colliders: [
+    { center: [0, 0.6, -0.11], half: [0.83, 0.3, 2.13] },
+    { center: [0, 1.1, -0.4], half: [0.58, 0.23, 0.9] },
+  ],
+  suspension: { restLength: 0.24, travel: 0.16, stiffness: 46, compression: 3.2, relaxation: 4, maxForce: 22000, bodyRoll: 0.65 },
+  tyres: {
+    gripFront: 1.12, gripRear: 1.13, corneringFront: 70000, corneringRear: 80000,
+    grassGrip: 0.48, handbrakeGrip: 0.47, powerSlide: 0.8,
+  },
+  engine: {
+    torque: [[900, 135], [2000, 180], [3000, 208], [4000, 230], [4750, 240], [5500, 234], [6300, 219], [6750, 208], [7200, 188], [7500, 165]],
+    idle: 900, launch: 3400, limit: 7250, friction: 36,
+  },
+  gearbox: { ratios: [3.72, 2.4, 1.77, 1.26, 1], reverse: 4.23, final: 3.25, efficiency: 0.9, shiftTime: 0.2, maxReverseSpeed: 9 },
+  brakes: { force: 12500, biasFront: 0.64, handbrake: 6600 },
+  resistance: { drag: 0.405, rolling: 170, grass: 1150 },
+  steering: { maxAngle: 0.58, turnRate: 5, returnRate: 7.2, parkingRate: 0.75, counterSteer: 0.8, maxDriftAngle: 0.5, wheelRatio: 6 },
+  shake: { from: 185, full: 240 },
+  rollover: { from: 130, minG: 0.75, hardG: 1.1, lift: 2 },
+  trip: { from: 13, time: 0.14, force: 3 },
+  cameras: {
+    chase: { distance: 5.5, height: 1.85 },
+    hood: { eye: [0, 1.12, 0.75], look: [0, 0.9, 12], fov: 66 },
+    cockpit: { eye: [0.36, 1.12, -0.3], look: [0.33, 0.93, 8], fov: 70 },
+  },
+};
+
+/**
+ * Hafif, dengeli, yatarak ama uysal dönen coupé; çift karbüratörlü motoru devir sever. Gerçek veriler (model Giulia Sprint GT, 1965):
+ * 1570 cc çift eksantrik, 106 PS @ 6000, 139 Nm @ 3000, 950 kg, 180 km/h (müzede; Quattroruote ölçümü 181,9), 0-96 km/h 11,2 sn;
+ * 5 ileri 3.30 / 1.99 / 1.35 / 1 / 0.79, geri 3.01, ayna-mahruti 4.555; dingil 2350 mm; dört teker disk, 155-15 lastik
+ * (museoalfaromeo.com, FIA formu 5126, aroc-uk.com). Modelin tekeri gerçeğinden büyük (32 cm); toplam oran tutsun diye
+ * ayna-mahruti 4.9 yazıldı. Tahmin: ağırlık dağılımı, tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri.
+ * Hava direnci son hıza göre ayarlandı.
+ */
+const napoliSprint: CarConfig = {
+  id: 'napoli-sprint',
+  name: 'Napoli Sprint',
+  blurb: 'Hafif ve dengeli, virajda yatar ama yolunu bulur.',
+  modelPath: 'models/napoli-sprint/napoli-sprint.glb',
+  drivetrain: 'RWD',
+  credit: {
+    text: 'Napoli Sprint modeli: dagtholander (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/3b30a0277a7b45a58496c843e6588212',
+  },
+  model: {
+    forward: '+z',
+    paint: { materials: /^np_paint/, factory: 0xa2151a },
+    keepShading: true,
+    stickers: { door: { z: 0.02, y: 0.66, r: 0.19 }, roofZ: -0.6, hoodZ: 1.1, sillY: 0.4 },
+  },
+
+  mass: 1010,
+  comHeight: 0.48,
+  comForward: 0.05,
+  inertia: { x: 1230, y: 1290, z: 345 },
+  colliders: [
+    { center: [0, 0.62, -0.16], half: [0.79, 0.3, 1.95] },
+    { center: [0, 1.06, -0.45], half: [0.56, 0.21, 0.85] },
+  ],
+  suspension: { restLength: 0.28, travel: 0.2, stiffness: 31, compression: 2.5, relaxation: 3.1, maxForce: 16000, bodyRoll: 0.8 },
+  tyres: {
+    gripFront: 0.98, gripRear: 1, corneringFront: 42000, corneringRear: 48000,
+    grassGrip: 0.53, handbrakeGrip: 0.47, powerSlide: 0.8,
+  },
+  engine: {
+    torque: [[800, 84], [1500, 112], [2200, 131], [3000, 139], [4000, 138], [5000, 133], [6000, 124], [6500, 111], [7000, 90]],
+    idle: 850, launch: 2700, limit: 6600, friction: 28,
+  },
+  gearbox: { ratios: [3.3, 1.99, 1.35, 1, 0.79], reverse: 3.01, final: 4.9, efficiency: 0.9, shiftTime: 0.32, maxReverseSpeed: 9 },
+  brakes: { force: 8700, biasFront: 0.62, handbrake: 5600 },
+  resistance: { drag: 0.44, rolling: 145, grass: 950 },
+  steering: { maxAngle: 0.6, turnRate: 4.3, returnRate: 6.4, parkingRate: 0.35, counterSteer: 0.8, maxDriftAngle: 0.5, wheelRatio: 7 },
+  shake: { from: 135, full: 180 },
+  rollover: { from: 100, minG: 0.58, hardG: 0.9, lift: 2 },
+  trip: { from: 10.5, time: 0.12, force: 3 },
+  cameras: {
+    chase: { distance: 5.2, height: 1.8 },
+    hood: { eye: [0, 1.04, 0.6], look: [0, 0.86, 12], fov: 66 },
+    cockpit: { eye: [0.305, 1.06, -0.32], look: [0.28, 0.88, 8], fov: 72 },
+  },
+};
+
+/** Sıra, ekrandaki düğmelerin ve 1-6 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
+export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup, murat131, bavyera16v, napoliSprint];

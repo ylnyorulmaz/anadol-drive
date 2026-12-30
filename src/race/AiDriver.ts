@@ -37,7 +37,8 @@ export class AiDriver {
     // 0.84: sürekli virajda lastiğin gerçekte tuttuğu pay (geri kalanı direksiyon ve gaza gider)
     const mu = Math.min(T.gripFront, T.gripRear) * 0.84 * this.skill * pace;
     let target = 80;
-    for (let i = 0; i < 130; i += 5) {
+    const sight = v > 42 ? 210 : 130; // 150 km/h üstünde fren mesafesi 156 m'yi aşar, daha uzağa bak
+    for (let i = 0; i < sight; i += 5) {
       const k = Math.abs(track.at(me.index + i).k);
       target = Math.min(target, Math.sqrt((mu * 9.81) / Math.max(k, 1e-4) + 2 * 4.6 * i * step));
     }
@@ -82,13 +83,14 @@ export class AiDriver {
     this.line += clamp(want - this.line, -2.6 * dt, 2.6 * dt);
 
     // --- Direksiyon: ilerideki noktayı kovala
-    const ahead = 6 + v * 0.42;
+    const fast = Math.max(0, v - 41); // 150 km/h üstünde daha uzağa bakıp yumuşak düzelt, yoksa araba yalpalar
+    const ahead = 6 + v * 0.42 + fast * 2;
     const goal = track.at(me.index + Math.round(ahead / step));
     const p = car.body.translation(), q = car.body.rotation();
     const dx = goal.p.x + goal.left.x * this.line - p.x, dz = goal.p.z + goal.left.z * this.line - p.z;
     const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
     const error = Math.atan2(fz * dx - fx * dz, fx * dx + fz * dz);
-    const angle = Math.atan((2 * car.wheelbase * Math.sin(error)) / Math.hypot(dx, dz)) * 1.45 + (this.line - me.offset) * 0.012;
+    const angle = Math.atan((2 * car.wheelbase * Math.sin(error)) / Math.hypot(dx, dz)) * 1.45 + ((this.line - me.offset) * 0.012) / (1 + fast * 0.4);
 
     return {
       throttle: clamp((target - v) * 0.6 + 0.25, 0, 1),
