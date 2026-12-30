@@ -79,7 +79,7 @@ function shortestDelta(from: number, to: number): number {
 export class CameraRig {
   mode = 0;
   showcase = false;
-  /** Zangırdama şiddeti (0..1): görüntü titrer */
+  /** Zangırdama şiddeti (asfaltta 0..1, toprakta 1.7'ye kadar): görüntü titrer */
   shake = 0;
   private shakeTime = 0;
 

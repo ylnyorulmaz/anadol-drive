@@ -22,6 +22,10 @@ export interface DriveInput {
 }
 
 const G = 9.81;
+/** Toprak ve çimendeki tümseklerin yumuşak yayda hissedilen yarı yüksekliği (m) ve direksiyonu sağa sola çekme açısı (rad) */
+const BUMP = 0.065, TUG = 0.06;
+/** Arazinin verilen noktadaki pürüzü, -1..1 */
+const bump = (x: number, z: number) => (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 0.8 - x * 0.6 + 2) + Math.sin(x * 2.1 - z * 1.7)) / 3;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 export class CarPhysics {
@@ -44,8 +48,10 @@ export class CarPhysics {
   grounded = 0;
   /** İleri hız (m/s, geri giderken negatif) */
   speed = 0;
-  /** Zangırdama şiddeti (0..1); görüntü ve ses okur */
+  /** Zangırdama şiddeti (0..1), yüksek hızdan ya da bozuk zeminden; görüntü ve ses okur */
   shake = 0;
+  /** Toprağın, çimenin arabayı dövme şiddeti (0..1): basan tekerlek sayısı ve hızla artar */
+  rough = 0;
   /** Sürüş saati (s): titreşimin fazı */
   clock = 0;
   /** 1 = dik, 0 = yan yatmış, -1 = tavan üstünde */
@@ -87,6 +93,7 @@ export class CarPhysics {
 
   readonly connectionY: number[];
   private steerInput = 0;
+  private readonly bumpHeight: number;
   readonly wheelbase: number;
   private readonly fwd = new Vector3();
   private readonly left = new Vector3();
@@ -100,6 +107,7 @@ export class CarPhysics {
     private offroad: Set<number>,
   ) {
     const S = cfg.suspension;
+    this.bumpHeight = BUMP * Math.sqrt(25 / S.stiffness); // sert yay aynı tümsekte daha çok sarsılır, havaya fırlamasın
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setCanSleep(false)
@@ -164,7 +172,7 @@ export class CarPhysics {
     this.steerInput = this.steerAngle = this.speed = 0;
     this._slipAngle = this._wheelSpin = this._grassRatio = 0;
     this._locked = false;
-    this.shake = this.latG = this.swingSide = this.swing = 0;
+    this.shake = this.rough = this.latG = this.swingSide = this.swing = 0;
     this.sinceSwing = 9;
     this.thrown = this.tipping = false;
     this.upright = 1;
@@ -202,8 +210,14 @@ export class CarPhysics {
     const yawRate = body.angvel().y;
     const oversteerSlip = slip * yawRate < 0 ? Math.sign(slip) * Math.max(0, Math.abs(slip) - 0.14) : 0;
     // Zangırdayan araba düz gitmez, direksiyon elde hafif gezinir
-    this.shake = clamp((vLong * 3.6 - cfg.shake.from) / (cfg.shake.full - cfg.shake.from), 0, 1) * (this.grounded / 4);
-    const wander = this.shake * 0.004 * (Math.sin(this.clock * 13) + 0.6 * Math.sin(this.clock * 47));
+    const rattle = clamp((vLong * 3.6 - cfg.shake.from) / (cfg.shake.full - cfg.shake.from), 0, 1) * (this.grounded / 4);
+    // Yoldan çıkınca zemin direksiyonu elden almaya çalışır; yavaşlayınca diner, yola dönülebilir
+    const ground = clamp((Math.hypot(vLong, vLat) - 3) / 15, 0, 1);
+    this.rough += (this._grassRatio * ground - this.rough) * Math.min(1, dt * 10);
+    this.shake = Math.max(rattle, this.rough * 0.9);
+    const wander =
+      rattle * 0.004 * (Math.sin(this.clock * 13) + 0.6 * Math.sin(this.clock * 47)) +
+      this.rough * TUG * (Math.sin(this.clock * 5.3) + 0.7 * Math.sin(this.clock * 9.1) + 0.4 * Math.sin(this.clock * 23)) / 1.5;
     this.steerAngle = clamp(this.steerInput * limit + oversteerSlip * S.counterSteer + wander, -S.maxAngle, S.maxAngle);
 
     // --- Pedallar ve vites. Otomatikte S dururken geri vitese geçirir; manuelde vitesi oyuncu seçer.
@@ -223,14 +237,19 @@ export class CarPhysics {
     const coast = throttle === 0 && brake === 0 && speedAbs < 0.4 ? 1500 : engineBrake;
 
     const drivesFront = cfg.drivetrain === 'FWD';
+    const at = body.translation();
     let grounded = 0, grass = 0, sideForce = 0, maxSpin = 0;
     for (let i = 0; i < 4; i++) {
       const front = i < 2;
       const contact = vehicle.wheelIsInContact(i);
-      const ground = contact ? vehicle.wheelGroundObject(i) : null;
-      const onGrass = ground !== null && this.offroad.has(ground.handle);
+      const under = contact ? vehicle.wheelGroundObject(i) : null;
+      const onGrass = under !== null && this.offroad.has(under.handle);
       if (contact) grounded++;
       if (onGrass) grass++;
+      // Tümsekler: çizilen zemin düz, yayın boyu oynar; gövde zıplar, lastiğin yere basışı değişir
+      const { x: wx, z: wz } = this.wheels[i].center;
+      const rise = onGrass ? this.bumpHeight * ground * bump(at.x + left.x * wx + fwd.x * wz, at.z + left.z * wx + fwd.z * wz) : 0;
+      vehicle.setWheelSuspensionRestLength(i, cfg.suspension.restLength + rise);
       sideForce += (vehicle.wheelSideImpulse(i) ?? 0) / dt;
 
       // Rapier normalde yanal hızı anında sıfırlar. Sertliği hıza göre ölçekleyince
@@ -266,7 +285,7 @@ export class CarPhysics {
       this.surface[i] = contact ? (onGrass ? 2 : 1) : 0;
       this.slide[i] = 0;
       if (contact) {
-        const { x, z } = this.wheels[i].center, turn = front ? this.steerAngle : 0;
+        const x = wx, z = wz, turn = front ? this.steerAngle : 0;
         const along = vLong - yawRate * x, across = vLat + yawRate * z;
         const roll = Math.abs(along * Math.cos(turn) + across * Math.sin(turn));
         const side = Math.abs(across * Math.cos(turn) - along * Math.sin(turn));
