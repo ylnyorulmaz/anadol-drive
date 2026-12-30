@@ -16,7 +16,7 @@ npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
 | Esc / P | Menü: devam et, yeni yarış, baştan başla, ayarlar |
-| 1 / 2 / 3 | Anadol A1, Doğan SLX, Palio Cup (yalnız serbest sürüşte; yarışta araba değişmez) |
+| 1 / 2 / 3 / 4 | Anadol A1, Doğan SLX, Palio Cup, Murat 131 (yalnız serbest sürüşte; yarışta araba değişmez) |
 | R | Arabayı yola düzgün koy |
 | N | Ses |
 | C | Kamera: Takip, Kaput, Kokpit |
@@ -44,4 +44,6 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
 - DOGAN SLX by Filcomet, CC-BY 4.0: https://sketchfab.com/3d-models/dogan-slx-28f27606bd864611aaaa9dab90ba0ae7
 - Fiat Palio 1997 by Fall0X / allydevs0, CC-BY 4.0: https://sketchfab.com/3d-models/fiat-palio-1997-8a3e71d4b4234110b59b09ef663e9448
   (GLB içindeki yazar bilgisi: allydevs0)
+- murat 131 taksi by typhoon476, CC-BY 4.0: https://sketchfab.com/3d-models/murat-131-taksi-c7bfe8934a5044f5851026480aea482f
+  Değiştirildi: taksi tabelası ve damalı şerit kaldırıldı, doku yeniden çizildi (kaporta boyanabilir), tekerlekler, camlar ve stoplar ayrıldı, basit bir kabin eklendi, üçgen sayısı azaltıldı.
 - Anadol A1 (1966): zip içinde lisans bilgisi yoktu.
