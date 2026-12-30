@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import type { Race } from '../race/Race';
+import type { Session } from '../race/Race';
 import type { Car } from '../vehicle/Car';
 import { getEngineProfile } from './engineProfiles';
 import { Effects, playNote } from './Effects';
@@ -62,7 +62,7 @@ interface RivalSlot {
 export interface AudioFrame {
   car: Car;
   rivals: Car[];
-  race: Race | null;
+  race: Session | null;
   camera: PerspectiveCamera;
   cameraMode: number;
 }
@@ -91,7 +91,7 @@ export class AudioEngine {
   private lastCar: Car | null = null;
   private lastCarId = '';
   private lastCameraMode = -1;
-  private lastRace: Race | null = null;
+  private lastRace: Session | null = null;
 
   // Dinleyici ve Doppler vektörleri (kare başına tahsis yok)
   private readonly camPos = new Vector3();
@@ -167,6 +167,12 @@ export class AudioEngine {
   tick(chosen: boolean) {
     if (!this.ctx || !this.uiGain || this.ctx.state !== 'running' || !this._enabled) return;
     playNote(this.ctx, this.uiGain, chosen ? 660 : 495, 0, chosen ? 0.12 : 0.07, chosen ? 0.07 : 0.045, this.counter);
+  }
+
+  /** Sinyal rölesi: lamba yanarken tık, sönerken tak */
+  relay(on: boolean) {
+    if (!this.ctx || !this.uiGain || this.ctx.state !== 'running' || !this._enabled || this._paused) return;
+    playNote(this.ctx, this.uiGain, on ? 1750 : 1250, 0, 0.022, 0.05, this.counter);
   }
 
   toggle(): boolean {

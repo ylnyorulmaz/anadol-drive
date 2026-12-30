@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  IcosahedronGeometry, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3,
+  IcosahedronGeometry, InstancedMesh, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addTrimesh } from './colliders';
@@ -23,18 +23,36 @@ export class World {
   readonly ramps: { s: number; offset: number }[] = [];
   /** Yola yakın ağaçlar */
   readonly trees: { x: number; z: number }[] = [];
+  /** Yol modunun varış yeri (m): arka düzlüğün sonuna doğru */
+  readonly finishLine: number;
+  /** Yalnız bazı modlarda yolda duranlar */
+  private rampParts: Part[] = [];
+  private finishParts: Part[] = [];
   private random = rng(1966);
 
   constructor(private physics: RAPIER.World) {
     this.buildGround();
     this.buildBarriers();
     this.buildBumps();
-    this.buildGantry(this.track.atDistance(this.startLine));
-    this.buildStartLine();
+    this.finishLine = this.track.nearest(-175, 300).index * (this.track.length / this.track.samples.length);
+    this.buildGantry(this.track.atDistance(this.startLine), 'ANADOLU TEST PİSTİ');
+    this.buildLine(this.track.atDistance(this.startLine));
+    const finish = this.track.atDistance(this.finishLine);
+    this.finishParts = [this.buildGantry(finish, 'VARIŞ'), this.buildLine(finish)];
+    this.showFinish(false);
     this.buildTrees();
     this.buildTufts();
     this.buildMountains();
     this.group.add(buildSigns(this.track));
+  }
+
+  /** Rampalar yolun yarısını kaplar: trafik varken kaldırılır */
+  showRamps(on: boolean) {
+    toggle(this.rampParts, on);
+  }
+
+  showFinish(on: boolean) {
+    toggle(this.finishParts, on);
   }
 
   private buildGround() {
@@ -115,12 +133,11 @@ export class World {
 
   private addRamp(s: number, offset: number, profile: [number, number][], material: Material) {
     this.ramps.push({ s, offset });
-    this.addProfile(this.track.atDistance(s), profile, offset, 2.7, material);
+    this.rampParts.push(this.addProfile(this.track.atDistance(s), profile, offset, 2.7, material));
   }
 
-  /** Start/bitiş çizgisi: damalı bant */
-  private buildStartLine() {
-    const s = this.track.atDistance(this.startLine);
+  /** Start, bitiş ve varış çizgisi: damalı bant */
+  private buildLine(s: Sample): Part {
     const mesh = new Mesh(
       new PlaneGeometry(2 * ROAD_HALF - 0.4, 1.6).rotateX(-Math.PI / 2),
       new MeshStandardMaterial({ map: checkerTexture(), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
@@ -131,10 +148,11 @@ export class World {
     mesh.position.copy(s.p).addScaledVector(up, 0.012);
     mesh.receiveShadow = true;
     this.group.add(mesh);
+    return { object: mesh, colliders: [] };
   }
 
   /** (mesafe, yükseklik) profilini yola dik `width` genişliğinde uzatır */
-  private addProfile(at: Sample, profile: [number, number][], offset: number, width: number, material: Material) {
+  private addProfile(at: Sample, profile: [number, number][], offset: number, width: number, material: Material): Part {
     const t = this.track, m: MeshData = { positions: [], indices: [], uvs: [], colors: [] };
     const step = t.length / t.samples.length, i0 = Math.round(at.s / step), n = profile.length;
     const p = new Vector3();
@@ -165,11 +183,12 @@ export class World {
     mesh.geometry.computeVertexNormals();
     mesh.castShadow = mesh.receiveShadow = true;
     this.group.add(mesh);
-    addTrimesh(this.physics, m);
+    return { object: mesh, colliders: [addTrimesh(this.physics, m)] };
   }
 
-  private buildGantry(s: Sample) {
-    const g = new Group();
+  /** Yolun üstünde yazılı tak */
+  private buildGantry(s: Sample, text: string): Part {
+    const g = new Group(), colliders: RAPIER.Collider[] = [];
     g.applyMatrix4(place(s.p, s));
     const steel = new MeshStandardMaterial({ color: 0xd9d3c4, roughness: 0.5, metalness: 0.2 });
     const X = ROAD_HALF + 2;
@@ -178,14 +197,15 @@ export class World {
       post.position.set(x, 3, 0);
       g.add(post);
       const p = post.position.clone().applyMatrix4(g.matrix);
-      this.physics.createCollider(RAPIER.ColliderDesc.cylinder(3.3, 0.16).setTranslation(p.x, p.y, p.z));
+      colliders.push(this.physics.createCollider(RAPIER.ColliderDesc.cylinder(3.3, 0.16).setTranslation(p.x, p.y, p.z)));
     }
-    const face = new MeshStandardMaterial({ map: bannerTexture('ANADOLU TEST PİSTİ'), roughness: 0.7 });
+    const face = new MeshStandardMaterial({ map: bannerTexture(text), roughness: 0.7 });
     const beam = new Mesh(new BoxGeometry(2 * X, 1.3, 0.18), [steel, steel, steel, steel, face, face]);
     beam.position.y = 5.7;
     g.add(beam);
     g.traverse((o) => { o.castShadow = true; });
     this.group.add(g);
+    return { object: g, colliders };
   }
 
   private buildTrees() {
@@ -269,6 +289,20 @@ export class World {
       geo.computeVertexNormals();
       this.group.add(new Mesh(geo, new MeshStandardMaterial({ color, roughness: 1, side: DoubleSide, envMapIntensity: 0.5 })));
     }
+  }
+}
+
+/** Çizimi ve çarpışması birlikte açılıp kapanan parça */
+interface Part {
+  object: Object3D;
+  colliders: RAPIER.Collider[];
+}
+
+function toggle(parts: Part[], on: boolean) {
+  for (const { object, colliders } of parts) {
+    if (object.visible === on) continue;
+    object.visible = on;
+    colliders.forEach((c) => c.setEnabled(on));
   }
 }
 

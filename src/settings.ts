@@ -1,13 +1,18 @@
 import { DIFFICULTIES, type Difficulty } from './race/Race';
+import { ROUTES, type Route } from './road/Trip';
 import { NUMBERS, type Sticker, STRIPES } from './vehicle/stickers';
+
+/** race: 5 rakiple yarış, road: karşıdan trafikli yol, free: boş pist */
+export type Mode = 'race' | 'road' | 'free';
 
 /** Menüde seçilen ve sayfa yenilense de kalan tercihler. Ses tercihi AudioEngine'de saklanır. */
 export interface Settings {
   car: number;
+  mode: Mode;
   laps: number;
-  /** false: serbest sürüş */
-  rivals: boolean;
   difficulty: Difficulty;
+  /** Yol modunda varışın uzaklığı */
+  route: Route;
   gearbox: 'auto' | 'manual';
   /** CAMERA_NAMES sırası */
   camera: number;
@@ -28,10 +33,10 @@ export const PAINTS: [string, number][] = [
 ];
 
 const STORAGE_KEY = 'anadol-drive.settings', RECORDS_KEY = 'anadol-drive.records';
-const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, difficulty: 'normal', gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
+const DEFAULTS: Settings = { car: 0, mode: 'race', laps: 2, difficulty: 'normal', route: 'normal', gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
-  const s = { ...DEFAULTS };
+  const s: Settings & { rivals?: boolean } = { ...DEFAULTS }; // `rivals`: yol modundan önceki kayıtlarda yarış mı, serbest mi
   try {
     Object.assign(s, JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}'));
   } catch {
@@ -40,9 +45,10 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
   const index = (v: unknown, count: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < count ? (v as number) : 0);
   return {
     car: index(s.car, carCount),
+    mode: ['race', 'road', 'free'].includes(s.mode) && s.rivals === undefined ? s.mode : s.rivals === false ? 'free' : 'race',
     laps: LAP_CHOICES.includes(s.laps) ? s.laps : DEFAULTS.laps,
-    rivals: s.rivals !== false,
     difficulty: Object.hasOwn(DIFFICULTIES, s.difficulty) ? s.difficulty : DEFAULTS.difficulty,
+    route: Object.hasOwn(ROUTES, s.route) ? s.route : DEFAULTS.route,
     gearbox: s.gearbox === 'manual' ? 'manual' : 'auto',
     camera: index(s.camera, cameraCount),
     colors: Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, c]) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)),

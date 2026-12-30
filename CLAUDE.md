@@ -19,6 +19,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 | Yeni araba | AGENTS.md "Yeni araba eklemek", `napoliSprint` örneği | `src/vehicle/CarModel.ts` |
 | Boya ve sticker | `src/vehicle/repaint.ts` | `src/vehicle/stickers.ts`, `src/settings.ts` |
 | Yarış, rakip, tur | `src/race/Race.ts` | `src/race/AiDriver.ts` |
+| Yol modu, trafik, sinyal | `src/road/Trip.ts` | `src/road/TrafficDriver.ts`, `src/vehicle/turnSignals.ts`, `src/vehicle/CarLights.ts` |
 | Menü, gösterge | `index.html`, `src/menu.ts` | `src/hud.ts`, `src/style.css` |
 | Telefon | `src/touch.ts` | `src/style.css` içinde `.touch` |
 | Pist, çevre | `src/world/track.ts`, `src/world/World.ts` | `src/world/nature/` |
@@ -31,7 +32,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 2. Değişen davranışı çalışırken gördün. `npm run dev` ile aç; konsolda `game` nesnesi var:
 
    ```js
-   game.settings.car = 3              // Hacıağa 131; "Yeni yarış" ekranı bu seçimle açılır
+   game.settings.car = 3              // Hacıağa 131; "Yeni sürüş" ekranı bu seçimle açılır
    game.car.physics.speed * 3.6       // km/h
    game.car.physics.upright           // 1 dik, 0 yan yatmış, -1 ters
    game.race?.standings().map((r) => r.name)
@@ -49,7 +50,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 ## Sormadan yapma
 
 - `npm run deploy` ve `gh-pages` dalına her türlü push. "Merge et" sözü yayın izni değildir.
-- `main`'e doğrudan push. Dal ve PR kullan, merge için onay bekle.
+- `main`'e doğrudan push. Dal ve PR kullan; "Bitti demeden önce" listesi tamamsa PR'ı onay beklemeden merge et (depo sahibinin kuralı).
 - Yeni paket eklemek ya da Three.js, Rapier, Vite, TypeScript sürümünü yükseltmek.
 - "Oyunun hissi" bölümündeki kararları değiştirmek.
 - Araba adı, `id`, sıra ya da `localStorage` anahtarı değiştirmek: oyuncuların kayıtlı seçimleri etkilenir.

@@ -2,7 +2,8 @@ import { CAMERA_NAMES } from './cameras';
 import type { CarConfig } from './carsConfig';
 import { clock } from './hud';
 import { DIFFICULTIES, type Difficulty, type Race } from './race/Race';
-import { LAP_CHOICES, PAINTS, PLAIN, type Records, type Settings } from './settings';
+import { ROUTES, type Route, type Trip } from './road/Trip';
+import { LAP_CHOICES, type Mode, PAINTS, PLAIN, type Records, type Settings } from './settings';
 import { NUMBERS, STRIPES } from './vehicle/stickers';
 
 export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'results';
@@ -31,6 +32,8 @@ const RESULTS_GUARD = 900;
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const cycle = <T>(list: readonly T[], current: T, dir: number) => list[(list.indexOf(current) + dir + list.length) % list.length];
 const LEVELS = Object.keys(DIFFICULTIES) as Difficulty[];
+const ROUTE_LIST = Object.keys(ROUTES) as Route[];
+const MODES: Record<Mode, string> = { race: '5 rakiple yarış', road: 'Trafikli yol', free: 'Serbest sürüş' };
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const horsepower = (c: CarConfig) => Math.round(Math.max(...c.engine.torque.map(([rpm, nm]) => (rpm * nm) / 7127)));
 
@@ -45,7 +48,7 @@ export class Menu {
   private guardUntil = 0;
   private shownResult = '';
   /** Yeni yarış ekranına girerkenki seçimler; "Geri" bunlara döner */
-  private before: Pick<Settings, 'car' | 'laps' | 'rivals' | 'difficulty' | 'colors' | 'stickers'> | null = null;
+  private before: Pick<Settings, 'car' | 'mode' | 'laps' | 'route' | 'difficulty' | 'colors' | 'stickers'> | null = null;
 
   constructor(private host: MenuHost, private carList: CarConfig[]) {
     this.cards = carList.map((c, i) => {
@@ -82,7 +85,7 @@ export class Menu {
     on('again', () => this.host.start());
     on('r-new', () => this.open('race'));
     on('r-menu', () => this.open('main'));
-    for (const id of ['o-stripe', 'o-number', 'o-rivals', 'o-level', 'o-laps', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
+    for (const id of ['o-stripe', 'o-number', 'o-mode', 'o-route', 'o-level', 'o-laps', 'o-sound', 'o-gearbox', 'o-camera']) on(id, () => this.change(id, 1));
     this.root.addEventListener('click', (e) => { if ((e.target as Element).closest('button')) this.host.tick(true); });
     this.root.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => this.back()));
   }
@@ -98,8 +101,8 @@ export class Menu {
       this.guardUntil = performance.now() + RESULTS_GUARD;
     }
     if (screen === 'race') {
-      const { car, laps, rivals, difficulty, colors, stickers } = this.host.settings;
-      this.before = { car, laps, rivals, difficulty, colors: { ...colors }, stickers: { ...stickers } };
+      const { car, mode, laps, route, difficulty, colors, stickers } = this.host.settings;
+      this.before = { car, mode, laps, route, difficulty, colors: { ...colors }, stickers: { ...stickers } };
     }
     this.stack.push(screen);
     this.show();
@@ -129,7 +132,8 @@ export class Menu {
     this.root.querySelectorAll<HTMLElement>('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== screen; });
     this.refresh();
     this.host.changed(screen);
-    if (screen) this.stops()[0]?.focus({ preventScroll: true });
+    // Yeni sürüşte seçili araba odakta: Enter hemen başlatır, mod bir üstte
+    if (screen) (screen === 'race' ? this.cards[this.host.settings.car] : this.stops()[0])?.focus({ preventScroll: true });
     else (document.activeElement as HTMLElement | null)?.blur();
   }
 
@@ -161,10 +165,12 @@ export class Menu {
     const sticker = s.stickers[id] ?? PLAIN;
     value('o-stripe', STRIPES[sticker.stripe]);
     value('o-number', sticker.number ? String(sticker.number) : 'Yok');
-    value('o-rivals', s.rivals ? '5 rakip' : 'Yok, serbest sürüş');
+    value('o-mode', MODES[s.mode]);
+    value('o-route', ROUTES[s.route].name);
     value('o-laps', String(s.laps));
     value('o-level', DIFFICULTIES[s.difficulty].name);
-    $('#o-laps').hidden = $('#o-level').hidden = !s.rivals;
+    $('#o-laps').hidden = $('#o-level').hidden = s.mode !== 'race';
+    $('#o-route').hidden = s.mode !== 'road';
     value('o-sound', this.host.sound() ? 'Açık' : 'Kapalı');
     value('o-gearbox', s.gearbox === 'auto' ? 'Otomatik' : 'Manuel');
     value('o-camera', CAMERA_NAMES[s.camera]);
@@ -190,7 +196,8 @@ export class Menu {
     if (id === 'o-stripe' || id === 'o-number') this.changeSticker(id, dir);
     else if (id === 'o-laps') s.laps = cycle(LAP_CHOICES, s.laps, dir);
     else if (id === 'o-level') s.difficulty = cycle(LEVELS, s.difficulty, dir);
-    else if (id === 'o-rivals') s.rivals = !s.rivals;
+    else if (id === 'o-mode') s.mode = cycle(Object.keys(MODES) as Mode[], s.mode, dir);
+    else if (id === 'o-route') s.route = cycle(ROUTE_LIST, s.route, dir);
     else if (id === 'o-sound') host.toggleSound();
     else if (id === 'o-gearbox') host.setGearbox(s.gearbox === 'auto' ? 'manual' : 'auto');
     else if (id === 'o-camera') host.setCamera((s.camera + dir + CAMERA_NAMES.length) % CAMERA_NAMES.length);
@@ -268,6 +275,22 @@ export class Menu {
     return true;
   }
 
+  /** Yol modunda varınca */
+  updateArrival(trip: Trip) {
+    const key = `yol ${trip.finishedAt}`;
+    if (key === this.shownResult) return;
+    this.shownResult = key;
+    $('#verdict').textContent = trip.hits ? 'Vardın' : 'Kazasız vardın';
+    $('#my-best').textContent = trip.hits ? `Yolda ${trip.hits} arabaya çarptın.` : 'Kimseye çarpmadan geldin.';
+    $('#again').textContent = 'Yeniden sür';
+    $('#table').replaceChildren(...[['Süre', clock(trip.finishedAt)], ['Solladığın araba', String(trip.passed)]].map((row) => {
+      const li = document.createElement('li');
+      li.className = 'fact';
+      li.append(...row.map((textContent) => Object.assign(document.createElement('span'), { textContent })));
+      return li;
+    }));
+  }
+
   /** Oyuncu bitirdikten sonra her karede; geridekiler geldikçe liste dolar. `previous`: bu yarıştan önceki rekor */
   updateResults(race: Race, previous = Infinity) {
     const order = race.standings(), me = race.player;
@@ -275,6 +298,7 @@ export class Menu {
     const key = cells.join('|') + race.player.finish;
     if (key === this.shownResult) return;
     this.shownResult = key;
+    $('#again').textContent = 'Yeniden yarış';
     const place = order.indexOf(me) + 1;
     $('#verdict').textContent = place === 1 ? 'Kazandın' : `${place}. oldun`;
     const best = Number.isFinite(me.bestLap) ? `En iyi turun ${clock(me.bestLap)}. ` : '';

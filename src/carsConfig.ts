@@ -8,7 +8,7 @@ type Vec3 = [number, number, number];
 export interface CarConfig {
   id: string;
   name: string;
-  /** Yeni yarış menüsündeki tek cümlelik tanıtım */
+  /** Yeni sürüş menüsündeki tek cümlelik tanıtım */
   blurb: string;
   modelPath: string;
   /** RWD: arkadan itiş, FWD: önden çekiş */
@@ -33,6 +33,8 @@ export interface CarConfig {
     /** Oyuncunun ve rakiplerin boyanacağı malzemeler */
     paint: PaintConfig;
     stickers: StickerSpots;
+    /** Sol farın, ön ve arka sol sinyalin yeri (araç ekseni); sağdakiler aynalanır */
+    lamps: { head: Vec3; front: Vec3; rear: Vec3 };
     /** Rakip kopyaları sadeleştirilirken yüzey yönleri korunsun (bkz. simplify.ts) */
     keepShading?: boolean;
     /** Camları opak boyanmış modelde cam bölgeleri: doku pikseli cinsinden çokgenler */
@@ -154,6 +156,7 @@ const bozkir66: CarConfig = {
     forward: '-x',
     paint: { materials: /^paint_body/i, factory: 0xb5191d },
     stickers: { door: { z: -0.13, y: 0.66, r: 0.19 }, roofZ: -0.22, hoodZ: 1.35, sillY: 0.4 },
+    lamps: { head: [0.61, 0.66, 2.07], front: [0.6, 0.5, 2.1], rear: [0.6, 0.73, -2.13] },
   },
 
   mass: 920,
@@ -208,6 +211,7 @@ const atmacaSlx: CarConfig = {
     steeringBox: { min: [0.2, 0.55, 0.28], max: [0.6, 0.93, 0.46], tilt: 0.35 },
     paint: { materials: /lambert2SG/, factory: 0x86112d, lampBox: { min: [0.3, 0.45, -2.6], max: [0.8, 0.605, -1.9] } },
     stickers: { door: { z: 0.34, y: 0.6, r: 0.18 }, roofZ: -0.42, hoodZ: 1.42, sillY: 0.27 },
+    lamps: { head: [0.5, 0.57, 1.98], front: [0.73, 0.58, 1.94], rear: [0.7, 0.585, -2.15] },
     paintedGlass: {
       textureSize: 2048,
       polygons: [
@@ -276,6 +280,7 @@ const poyrazCup: CarConfig = {
     glossyMaterials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0|g3m)/,
     paint: { materials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0)/, factory: 0x85ff00 },
     stickers: { door: { z: 0.31, y: 0.6, r: 0.21 }, roofZ: -0.45, hoodZ: 1.42, sillY: 0.32 },
+    lamps: { head: [0.5, 0.66, 1.86], front: [0.69, 0.655, 1.73], rear: [0.67, 0.98, -1.59] },
     cupWheels: { frontZ: 1.05, rearZ: -1.28, halfTrack: 0.71, radius: 0.298, width: 0.195, rimInches: 15, spokes: 8 },
   },
 
@@ -333,6 +338,7 @@ const haciaga131: CarConfig = {
     glassMaterials: /^m131_window/,
     paint: { materials: /^m131_paint/, factory: 0x990d0d },
     stickers: { door: { z: 0.24, y: 0.6, r: 0.19 }, roofZ: -0.42, hoodZ: 1.34, sillY: 0.36 },
+    lamps: { head: [0.52, 0.67, 1.84], front: [0.53, 0.48, 1.93], rear: [0.6, 0.68, -2.21] },
   },
 
   mass: 965,
@@ -387,6 +393,7 @@ const bavyera16v: CarConfig = {
     forward: '+z',
     paint: { materials: /^bv_paint/, factory: 0xe9e8e2, keyed: true },
     stickers: { door: { z: 0.2, y: 0.62, r: 0.2 }, roofZ: -0.75, hoodZ: 1.4, sillY: 0.33 },
+    lamps: { head: [0.59, 0.62, 1.88], front: [0.585, 0.425, 1.95], rear: [0.71, 0.665, -2.17] },
   },
 
   mass: 1260,
@@ -443,6 +450,7 @@ const napoliSprint: CarConfig = {
     paint: { materials: /^np_paint/, factory: 0xa2151a },
     keepShading: true,
     stickers: { door: { z: 0.02, y: 0.66, r: 0.19 }, roofZ: -0.6, hoodZ: 1.1, sillY: 0.4 },
+    lamps: { head: [0.55, 0.61, 1.78], front: [0.7, 0.65, 1.74], rear: [0.55, 0.63, -2.13] },
   },
 
   mass: 1010,
