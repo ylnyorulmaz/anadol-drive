@@ -16,7 +16,7 @@ import { simplified } from './simplify';
 import { createTempWheels } from './tempWheels';
 import { findWheels, type WheelParts } from './wheelFinder';
 
-/** Aynı malzemeli sabit parçaları birleştirir (Anadol: 166 -> ~25 çizim). Parçaları tek tek oynatacaksan kapat. */
+/** Aynı malzemeli sabit parçaları birleştirir (Bozkır: 165 -> ~25 çizim). Parçaları tek tek oynatacaksan kapat. */
 const MERGE_STATIC_PARTS = true;
 
 const YAW_TO_FORWARD = { '-x': Math.PI / 2, '+x': -Math.PI / 2, '-z': Math.PI, '+z': 0 };
@@ -133,7 +133,7 @@ export class CarModel {
     copy.root.traverse((o) => {
       if (!(o instanceof Mesh) || o === copy.shadow) return;
       const m = o.material as MeshStandardMaterial;
-      if (!this.cfg.model.paint.lampBox) o.geometry = simplified(o.geometry, this.cfg.model.keepShading); // Doğan zaten hafif
+      if (!this.cfg.model.paint.lampBox) o.geometry = simplified(o.geometry, this.cfg.model.keepShading); // Atmaca zaten hafif
       // Gölgeyi gövde düşürsün yeter; küçük parçalar gölge haritasını boşuna doldurmasın
       if (o.geometry.attributes.position.count < 1500) o.castShadow = false;
       if (m !== this.tintedGlass && m !== this.brakeLamp && !paint.materials.test(m.name)) return;
@@ -207,7 +207,7 @@ export class CarModel {
         o.castShadow = false;
       }
       if (this.cfg.model.glossyMaterials?.test(m.name)) m.roughness = 0.22;
-      if (/paint_anadol/i.test(m.name) && m instanceof MeshPhysicalMaterial) {
+      if (/^paint_body/i.test(m.name) && m instanceof MeshPhysicalMaterial) {
         // Parlaklık yalnızca vernikten gelsin; mavi gök yansıması kırmızıyı pembeye çevirmesin.
         m.specularIntensity = 0.25;
         m.clearcoat = 0.75;

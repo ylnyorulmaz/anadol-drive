@@ -144,15 +144,15 @@ export interface CarConfig {
  * 1198 cc Ford Kent, 49 bhp @ 4800, 90 Nm @ 2700 (Cortina 1200); 4 ileri 3.54 / 2.39 / 1.41 / 1.00;
  * ön aks yükü %51; 5.60-13 lastik; dönüş çapı 9,6 m. Fabrika kütlesi 828 kg, sürücü ve yakıtla ~920.
  */
-const anadolA1: CarConfig = {
-  id: 'anadol-a1',
-  name: 'Anadol A1',
+const bozkir66: CarConfig = {
+  id: 'bozkir-66',
+  name: 'Bozkır 66',
   blurb: 'Sakin ve yumuşak, ne yapacağı belli.',
-  modelPath: 'models/anadol-a1.glb',
+  modelPath: 'models/bozkir-66/bozkir-66.glb',
   drivetrain: 'RWD',
   model: {
     forward: '-x',
-    paint: { materials: /paint_anadol/i, factory: 0xb5191d },
+    paint: { materials: /^paint_body/i, factory: 0xb5191d },
     stickers: { door: { z: -0.13, y: 0.66, r: 0.19 }, roofZ: -0.22, hoodZ: 1.35, sillY: 0.4 },
   },
 
@@ -192,15 +192,15 @@ const anadolA1: CarConfig = {
  * 1581 cc, 83 hp @ 5500, 125 Nm @ 3000; 0-100 13,2 sn, 170 km/h;
  * 5 ileri 3.612 / 2.045 / 1.357 / 1 / 0.87, ayna-mahruti 3.9 (Fiat 131); 175/70 R13; dönüş çapı 10,3 m.
  */
-const doganSlx: CarConfig = {
-  id: 'dogan-slx',
-  name: 'Doğan SLX',
+const atmacaSlx: CarConfig = {
+  id: 'atmaca-slx',
+  name: 'Atmaca SLX',
   blurb: 'Çevik, gaza ya da el frenine basınca arkasını bırakır.',
-  modelPath: 'models/dogan-slx/dogan-slx.glb',
+  modelPath: 'models/atmaca-slx/atmaca-slx.glb',
   drivetrain: 'RWD',
   credit: {
-    text: 'DOGAN SLX by Filcomet (CC-BY)',
-    url: 'https://sketchfab.com/3d-models/dogan-slx-28f27606bd864611aaaa9dab90ba0ae7',
+    text: 'Atmaca SLX modeli: Filcomet (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/28f27606bd864611aaaa9dab90ba0ae7',
   },
   model: {
     forward: '+z',
@@ -257,15 +257,15 @@ const doganSlx: CarConfig = {
  * A-5602'den (3.545 / 2.238 / 1.52 / 1.156 / 0.971, ayna-mahruti 4.077); dönüş çapı 10,4 m.
  * Tahmin: Cup motoru ~120 hp (2002 Palio Sporting'in seviyesi) ve yarış lastiği tutunması.
  */
-const palioCup: CarConfig = {
-  id: 'palio-cup',
-  name: 'Palio Cup',
+const poyrazCup: CarConfig = {
+  id: 'poyraz-cup',
+  name: 'Poyraz Cup',
   blurb: 'Pist arabası: sert, keskin, yola yapışır.',
-  modelPath: 'models/fiat-palio/fiat-palio.glb',
+  modelPath: 'models/poyraz-cup/poyraz-cup.glb',
   drivetrain: 'FWD',
   credit: {
-    text: 'Fiat Palio 1997 by Fall0X / allydevs0 (CC-BY)',
-    url: 'https://sketchfab.com/3d-models/fiat-palio-1997-8a3e71d4b4234110b59b09ef663e9448',
+    text: 'Poyraz Cup modeli: Fall0X / allydevs0 (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/8a3e71d4b4234110b59b09ef663e9448',
   },
   model: {
     forward: '-z',
@@ -311,22 +311,22 @@ const palioCup: CarConfig = {
 };
 
 /**
- * Doğan'ın atası: aynı şasi, daha az güç, dar lastik, 4 vites. Gerçek veriler:
+ * Atmaca'nın atası: aynı şasi, daha az güç, dar lastik, 4 vites. Gerçek veriler:
  * 65 hp, 102 Nm, 965 kg, 150 km/h, 4,26 x 1,65 x 1,38 m (arabalar.com.tr, Murat 131 1.3);
  * 155 SR 13 lastik, dönüş çapı 10,3 m (carbaze.com, Fiat 131 1300 L);
  * 1297 cc, 4 ileri 3.667 / 2.1 / 1.361 / 1, geri 3.526, ayna-mahruti 4.1, iz 1372 / 1315 mm (FIA homologasyon formu 5701, Tofaş 131 Murat 1300).
- * Tahmin: tork eğrisinin biçimi, lastik ve yay değerleri, zangırdama ve takla eşikleri (Doğan ile Anadol arası).
+ * Tahmin: tork eğrisinin biçimi, lastik ve yay değerleri, zangırdama ve takla eşikleri (Atmaca ile Bozkır arası).
  * Hava direnci, son hız 140-145 km/h olsun diye ayarlandı. Modelin dingil mesafesi 2,44 m (gerçeği 2,49).
  */
-const murat131: CarConfig = {
-  id: 'murat-131',
-  name: 'Murat 131',
+const haciaga131: CarConfig = {
+  id: 'haciaga-131',
+  name: 'Hacıağa 131',
   blurb: 'Yumuşak yaylı aile arabası, acelesi yok.',
-  modelPath: 'models/murat-131/murat-131.glb',
+  modelPath: 'models/haciaga-131/haciaga-131.glb',
   drivetrain: 'RWD',
   credit: {
-    text: 'murat 131 taksi by typhoon476 (CC-BY), değiştirildi',
-    url: 'https://sketchfab.com/3d-models/murat-131-taksi-c7bfe8934a5044f5851026480aea482f',
+    text: 'Hacıağa 131 modeli: typhoon476 (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/c7bfe8934a5044f5851026480aea482f',
   },
   model: {
     forward: '+z',
@@ -477,4 +477,4 @@ const napoliSprint: CarConfig = {
 };
 
 /** Sıra, ekrandaki düğmelerin ve 1-6 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
-export const carsConfig: CarConfig[] = [anadolA1, doganSlx, palioCup, murat131, bavyera16v, napoliSprint];
+export const carsConfig: CarConfig[] = [bozkir66, atmacaSlx, poyrazCup, haciaga131, bavyera16v, napoliSprint];

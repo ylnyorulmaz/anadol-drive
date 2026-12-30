@@ -10,7 +10,7 @@ const DISC = new MeshStandardMaterial({ name: 'Cup_Disc', color: 0xa9adb1, rough
 const CALIPER = new MeshStandardMaterial({ name: 'Cup_Caliper', color: 0xc4120c, roughness: 0.4 });
 const DARK = new MeshStandardMaterial({ name: 'Cup_Cap', color: 0x2a2b2d, roughness: 0.5, metalness: 0.4 });
 
-/** Prosedürel Palio Cup tekerlekleri: mat lastik, beyaz 8 kollu 15" jant, metal disk, kırmızı kaliper. */
+/** Prosedürel Poyraz Cup tekerlekleri: mat lastik, beyaz 8 kollu 15" jant, metal disk, kırmızı kaliper. */
 export function createCupWheels(cfg: NonNullable<CarConfig['model']['cupWheels']>, parent: Group): WheelParts[] {
   const { frontZ, rearZ, halfTrack, radius, width } = cfg;
   const corners: [string, number, number][] = [

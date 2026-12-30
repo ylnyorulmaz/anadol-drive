@@ -11,7 +11,7 @@ export interface PaintConfig {
   /** Aynı dokuyu paylaşan ama boyanmayacak stoplar (araç ekseni, x = orta çizgiden uzaklık) */
   lampBox?: { min: Vec3; max: Vec3 };
   /**
-   * Boya dokuya gömülüyse dokudaki kaportanın rengi. Varsayılan Doğan'ın kırmızısı.
+   * Boya dokuya gömülüyse dokudaki kaportanın rengi. Varsayılan Atmaca'nın kırmızısı.
    * `color`: boyanın düz yerindeki renk; gölgeler ona göre oranlanır. `tolerance`: rengin saflığından ne kadar sapan piksel hâlâ boya sayılsın.
    */
   baked?: { color: number; tolerance: number };
