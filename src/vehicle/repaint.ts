@@ -15,6 +15,8 @@ export interface PaintConfig {
    * `color`: boyanın düz yerindeki renk; gölgeler ona göre oranlanır. `tolerance`: rengin saflığından ne kadar sapan piksel hâlâ boya sayılsın.
    */
   baked?: { color: number; tolerance: number };
+  /** Dokudaki kırmızı yalnızca maskedir: fabrika rengi de `factory` ile boyanır */
+  keyed?: boolean;
 }
 
 /** Malzemenin rengini değiştirir; null fabrika rengine döndürür */
@@ -81,7 +83,8 @@ export function makePaintable(m: MeshStandardMaterial, cfg: PaintConfig, sticker
       else m.color.set(color);
       return;
     }
-    uniforms.uPainted.value = color === null ? 0 : 1;
-    if (color !== null) uniforms.uPaint.value.set(color);
+    const paint = color ?? (cfg.keyed ? cfg.factory : null);
+    uniforms.uPainted.value = paint === null ? 0 : 1;
+    if (paint !== null) uniforms.uPaint.value.set(paint);
   };
 }

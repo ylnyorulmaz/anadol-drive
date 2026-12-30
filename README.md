@@ -16,7 +16,7 @@ npm run deploy   # build edip gh-pages dalına gönderir (canlı site)
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
 | Esc / P | Menü: devam et, yeni yarış, baştan başla, ayarlar |
-| 1 / 2 / 3 / 4 | Anadol A1, Doğan SLX, Palio Cup, Murat 131 (yalnız serbest sürüşte; yarışta araba değişmez) |
+| 1 - 6 | Anadol A1, Doğan SLX, Palio Cup, Murat 131, Bavyera 16V, Napoli Sprint (yalnız serbest sürüşte; yarışta araba değişmez) |
 | R | Arabayı yola düzgün koy |
 | N | Ses |
 | C | Kamera: Takip, Kaput, Kokpit |
@@ -27,7 +27,7 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
 
 - `src/carsConfig.ts`: bütün araç ayarları. Yeni araç eklemek için listeye bir `CarConfig` ekle.
 - `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD, zangırdama, toprakta sarsıntı ve takla (zikzakta `rollover`, yan yan toprağa ya da bordüre girince `trip`).
-- `src/vehicle/repaint.ts`: arabaları tarayıcıda boyar, ayrı model gerekmez. Boyası dokuya gömülü yeni araçta `paint.baked` ile kaportanın rengini ver. Hazır renkler `src/settings.ts` içinde (`PAINTS`).
+- `src/vehicle/repaint.ts`: arabaları tarayıcıda boyar, ayrı model gerekmez. Boyası dokuya gömülü yeni araçta `paint.baked` ile kaportanın rengini ver; dokudaki boya yalnız kırmızı maskeyse `paint.keyed` yeter. Hazır renkler `src/settings.ts` içinde (`PAINTS`).
 - `src/vehicle/stickers.ts`: hazır şeritler ve yarış numaraları; kaportaya shader'da izdüşürülür, doku gerekmez. Yeni araçta yerlerini `stickers` ile ver.
 - `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.
 - `src/touch.ts`: telefon tuşları.
@@ -48,4 +48,9 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
   (GLB içindeki yazar bilgisi: allydevs0)
 - murat 131 taksi by typhoon476, CC-BY 4.0: https://sketchfab.com/3d-models/murat-131-taksi-c7bfe8934a5044f5851026480aea482f
   Değiştirildi: taksi tabelası ve damalı şerit kaldırıldı, doku yeniden çizildi (kaporta boyanabilir), tekerlekler, camlar ve stoplar ayrıldı, basit bir kabin eklendi, üçgen sayısı azaltıldı.
+- Bavyera 16V: Low Poly Car - BMW E30 1985 White by ROH3D, CC-BY 4.0: https://sketchfab.com/3d-models/low-poly-car-bmw-e30-1985-white-9dea494b447e442fafbddfc7eccbf158
+  (GLB içindeki yazar bilgisi: tedpermana)
+  Değiştirildi: armalar, model yazıları ve plaka yazısı kaldırıldı, kaporta boyanabilir yapıldı, tekerlekler, direksiyon, stoplar ve camlar ayrıldı, dokular küçültüldü.
+- Napoli Sprint: 1965 Alfa Romeo Giulia Sprint by dagtholander, CC-BY 4.0: https://sketchfab.com/3d-models/1965-alfa-romeo-giulia-sprint-3b30a0277a7b45a58496c843e6588212
+  Değiştirildi: dosyadaki ikinci araba, motor, yarış numaraları, armalar ve plaka yazısı kaldırıldı, tek renge boyandı, direksiyon ve stoplar ayrıldı, üçgen sayısı ve dokular azaltıldı.
 - Anadol A1 (1966): zip içinde lisans bilgisi yoktu.

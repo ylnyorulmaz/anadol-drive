@@ -319,11 +319,123 @@ const murat131: EngineProfile = {
   outputGain: 0.53,
 };
 
+/**
+ * Bavyera 16V — 2.3 litre, 4 silindir 16 supap, her silindire ayrı gaz kelebeği, enjeksiyonlu.
+ * Keskin ve metalik: düzenli rölanti, baskın emme sesi, 4800 rpm üstünde açılıp 7250'ye kadar çığlık atan egzoz.
+ */
+const bavyera16v: EngineProfile = {
+  id: 'bavyera-16v',
+  name: 'Bavyera 16V',
+  idleRpm: 900,
+  limitRpm: 7250,
+  camOpenRpm: 4800,
+
+  irregularity: 0.45,
+  pulseAttackMs: 0.5,
+  pulseDecayMs: 4.4,
+  combustNoise: 0.32,
+  pulseEdge: 2.7,
+  pulseEdgeMs: 0.46,
+
+  exhaustDelayMs: 7.4,
+  exhaustFeedback: 0.4,
+  exhaustDamping: 0.38,
+  resonances: [
+    { freq: 118, q: 1.7, gain: 0.44 },
+    { freq: 300, q: 1.9, gain: 1.05 },
+    { freq: 790, q: 2.0, gain: 1.5 },
+    { freq: 1420, q: 1.7, gain: 0.8 },
+  ],
+  exhaustCutoffMin: 950,
+  exhaustCutoffMax: 2800,
+  saturation: 1.9,
+
+  intakeLevel: 1.0,
+  intakeFreqMin: 420,
+  intakeFreqMax: 1350,
+  intakeQ: 1.55,
+
+  valveTick: 0.07,
+  valveFreq: 1850,
+  beltWhir: 0.02,
+  mechHiss: 0.045,
+
+  overrunRumble: 0.7,
+  popRate: 0.3,
+  popIntensity: 0.42,
+
+  firstGearWhine: 0.05,
+  diffWhine: 0.05,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.45,
+  shiftClunkPitch: 1.1,
+
+  outputGain: 0.47,
+};
+
+/**
+ * Napoli Sprint — 1.6 çift eksantrik, iki çift boğazlı karbüratör, alüminyum blok.
+ * Gazla kabaran karbüratör homurtusu, sıcak ve hırıltılı egzoz, gaz kesince patırtı; altta zincir ve supap sesi.
+ */
+const napoliSprint: EngineProfile = {
+  id: 'napoli-sprint',
+  name: 'Napoli Sprint',
+  idleRpm: 850,
+  limitRpm: 6600,
+  camOpenRpm: 3700,
+
+  irregularity: 0.95,
+  pulseAttackMs: 0.7,
+  pulseDecayMs: 4.9,
+  combustNoise: 0.27,
+  pulseEdge: 3.1,
+  pulseEdgeMs: 0.6,
+
+  exhaustDelayMs: 8.9,
+  exhaustFeedback: 0.36,
+  exhaustDamping: 0.48,
+  resonances: [
+    { freq: 104, q: 1.6, gain: 0.46 },
+    { freq: 262, q: 1.8, gain: 1.05 },
+    { freq: 690, q: 1.85, gain: 1.35 },
+    { freq: 1180, q: 1.6, gain: 0.66 },
+  ],
+  exhaustCutoffMin: 820,
+  exhaustCutoffMax: 2350,
+  saturation: 1.6,
+
+  intakeLevel: 1.05,
+  intakeFreqMin: 300,
+  intakeFreqMax: 1000,
+  intakeQ: 1.45,
+
+  valveTick: 0.12,
+  valveFreq: 1700,
+  beltWhir: 0.03,
+  mechHiss: 0.03,
+
+  overrunRumble: 0.85,
+  popRate: 0.6,
+  popIntensity: 0.5,
+
+  firstGearWhine: 0.09,
+  diffWhine: 0.07,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.38,
+  shiftClunkPitch: 0.98,
+
+  outputGain: 0.49,
+};
+
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
   'anadol-a1': anadolA1,
   'dogan-slx': doganSlx,
   'palio-cup': palioCup,
   'murat-131': murat131,
+  'bavyera-16v': bavyera16v,
+  'napoli-sprint': napoliSprint,
 };
 
 export function getEngineProfile(id: string): EngineProfile {
