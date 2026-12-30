@@ -89,6 +89,32 @@ export const bannerTexture = (text: string) =>
     g.fillText(text, 1024, 100);
   }, false);
 
+/** Viraj tabelaları, yan yana dört kare: sola bakan ok, 150, 100, 50. Sağa bakan ok aynalanır. */
+export const signTexture = () =>
+  canvas(1024, 256, (g) => {
+    const arrow = (x: number, y: number, w: number, h: number) => { // sola bakan kalın ok
+      g.beginPath();
+      for (const [u, v] of [[0.62, 0], [1, 0], [0.38, 0.5], [1, 1], [0.62, 1], [0, 0.5]]) g.lineTo(x + u * w, y + v * h);
+      g.fill();
+    };
+    g.fillStyle = '#c01a14';
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = '#f6f1e4';
+    arrow(48, 20, 160, 216);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    ['150', '100', '50'].forEach((label, i) => {
+      const x = 256 * (i + 1);
+      g.fillStyle = '#1b1918';
+      g.fillRect(x, 0, 256, 256);
+      g.fillStyle = '#ffc21f';
+      g.fillRect(x + 10, 10, 236, 236);
+      g.fillStyle = '#1b1918';
+      g.font = '700 132px "Avenir Next", "Segoe UI", Arial, sans-serif';
+      g.fillText(label, x + 128, 134, 220);
+    });
+  }, false);
+
 export const checkerTexture = () =>
   canvas(768, 128, (g) => {
     for (let y = 0; y < 2; y++)

@@ -47,6 +47,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #race dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 14px; }
 #race dt { opacity: .75; }
 #race dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 52px; }
+#best.fresh { color: var(--amber); }
 #count { position: fixed; left: 0; right: 0; top: 22vh; text-align: center; font-size: 96px; font-weight: 700; line-height: 1; text-shadow: 0 2px 18px rgb(42 29 23 / .6); pointer-events: none; }
 
 #wrong {
@@ -70,7 +71,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 .panel .primary { margin-top: 14px; text-align: center; font-size: 17px; }
 .panel button:focus.primary { outline-color: var(--ink); }
 .panel .option { display: flex; justify-content: space-between; gap: 12px; }
-.option .value { font-weight: 600; color: var(--amber); }
+.option .value { font-weight: 600; color: var(--amber); white-space: nowrap; }
 .option .value::before { content: "‹ "; opacity: .6; }
 .option .value::after { content: " ›"; opacity: .6; }
 .hint { margin: 16px 0 0; font-size: 13px; line-height: 1.9; opacity: .8; }
@@ -93,6 +94,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #colors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .halves button { margin-top: 0; }
+#o-rivals + .halves { margin-top: 6px; }
 .pair { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 14px; }
 .panel .pair button { margin: 0; text-align: center; }
 #flipped { position: fixed; left: 50%; top: 46vh; transform: translateX(-50%); padding: 12px 20px; border-radius: 10px; background: var(--panel); font-size: 22px; font-weight: 700; white-space: nowrap; }
@@ -127,7 +129,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 }
 
 /* Dokunmatik ekran */
-#touch, .touch-help, :root:not(.touch) #reset { display: none; }
+#touch, .touch-help, #rotate, :root:not(.touch) #reset { display: none; }
 .touch {
   & #corner, & #garage, & #sound, & .hint, & #keys, & #o-gearbox, & #menu kbd { display: none !important; }
   & #reset { display: flex; }
@@ -163,6 +165,12 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   .touch .pad > div { width: 76px; }
   .touch #menu { flex-direction: column; align-items: flex-end; }
   .touch #screens { align-items: flex-end; }
+  .touch #rotate {
+    display: block; position: fixed; left: 50%; top: 40vh; width: max-content; max-width: 78vw; box-sizing: border-box; padding: 10px 16px;
+    border-radius: 10px; background: var(--panel); font-size: 16px; font-weight: 600; text-align: center; pointer-events: none;
+    transform: translateX(-50%); animation: leave .6s 7s forwards;
+  }
+  @keyframes leave { to { opacity: 0; visibility: hidden; } }
   .touch #blurb, .touch #cards span:last-child { display: none; }
   .touch #cards button { padding: 6px 10px; }
   .touch #cards b { margin-bottom: 0; }
@@ -173,6 +181,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   #cards { grid-template-columns: repeat(2, 1fr); }
   #cards button { padding: 10px 8px; font-size: 12px; }
   #cards b { font-size: 14px; }
+  .panel .halves button { gap: 6px; padding-inline: 10px; font-size: 15px; }
 }
 @media (max-height: 480px) {
   .panel { padding: 14px 18px 12px; }

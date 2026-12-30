@@ -1,3 +1,4 @@
+import { DIFFICULTIES, type Difficulty } from './race/Race';
 import { NUMBERS, type Sticker, STRIPES } from './vehicle/stickers';
 
 /** Menüde seçilen ve sayfa yenilense de kalan tercihler. Ses tercihi AudioEngine'de saklanır. */
@@ -6,6 +7,7 @@ export interface Settings {
   laps: number;
   /** false: serbest sürüş */
   rivals: boolean;
+  difficulty: Difficulty;
   gearbox: 'auto' | 'manual';
   /** CAMERA_NAMES sırası */
   camera: number;
@@ -25,8 +27,8 @@ export const PAINTS: [string, number][] = [
   ['Yeşil', 0x1f5c36], ['Turkuaz', 0x2f9c95], ['Mavi', 0x2463b8], ['Lacivert', 0x14264f], ['Gri', 0x8b9196], ['Siyah', 0x15161a],
 ];
 
-const STORAGE_KEY = 'anadol-drive.settings';
-const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
+const STORAGE_KEY = 'anadol-drive.settings', RECORDS_KEY = 'anadol-drive.records';
+const DEFAULTS: Settings = { car: 0, laps: 2, rivals: true, difficulty: 'normal', gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
   const s = { ...DEFAULTS };
@@ -40,6 +42,7 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
     car: index(s.car, carCount),
     laps: LAP_CHOICES.includes(s.laps) ? s.laps : DEFAULTS.laps,
     rivals: s.rivals !== false,
+    difficulty: Object.hasOwn(DIFFICULTIES, s.difficulty) ? s.difficulty : DEFAULTS.difficulty,
     gearbox: s.gearbox === 'manual' ? 'manual' : 'auto',
     camera: index(s.camera, cameraCount),
     colors: Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, c]) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)),
@@ -50,6 +53,26 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
 export function saveSettings(s: Settings) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    // yoksay
+  }
+}
+
+/** Araba kimliği -> yarışta yapılmış en iyi tur (s) */
+export type Records = Record<string, number>;
+
+export function loadRecords(): Records {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RECORDS_KEY) ?? '{}') as Records;
+    return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => Number.isFinite(t) && t > 0));
+  } catch {
+    return {};
+  }
+}
+
+export function saveRecords(records: Records) {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
   } catch {
     // yoksay
   }

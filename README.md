@@ -9,8 +9,9 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 ## Oyunda ne var
 
 - **Altı araba.** Rakipler de seçtiğin arabayla yarışır.
-- **Yarış.** 5 rakip; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın. İstersen rakipsiz serbest sürüş.
-- **Pist.** Yaklaşık 2,5 km kapalı devre: 10 m genişlik, yanından geçilebilen iki rampa, arka düzlükte üç kasis, viraj dışlarında korkuluk.
+- **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın. İstersen rakipsiz serbest sürüş.
+- **Pist.** Yaklaşık 2,5 km kapalı devre: 10 m genişlik, yanından geçilebilen iki rampa, arka düzlükte üç kasis, viraj dışlarında korkuluk ve yön okları, iki uzun düzlüğün sonunda 150 / 100 / 50 m fren tabelaları.
+- **Rekor.** Her arabanın yarıştaki en iyi turu tarayıcıda saklanır. Çizgiyi geri geri geçmek ya da çimden kestirmek rekora yazılmaz.
 - **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
 - **Çevre.** Lastik dumanı, toz ve lastik izi; çiçekler, böcekler ve arabadan kaçan inekler.
@@ -87,6 +88,8 @@ Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikle
 | --- | --- |
 | Araba ayarı, yeni araba | `src/carsConfig.ts` |
 | Rakip sayısı, ustalığı, isimleri | `src/race/Race.ts` (`RACE`) |
+| Zorluk seviyeleri | `src/race/Race.ts` (`DIFFICULTIES`) |
+| Viraj okları, fren tabelaları | `src/world/signs.ts` |
 | Hazır renkler, tur seçenekleri | `src/settings.ts` (`PAINTS`, `LAP_CHOICES`) |
 | Şeritler ve numaralar | `src/vehicle/stickers.ts` |
 | Pistin biçimi | `src/world/track.ts` (`CONTROL_POINTS`) |
