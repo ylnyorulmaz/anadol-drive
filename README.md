@@ -38,6 +38,7 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
 - `src/vehicle/wheelFinder.ts`: tekerlekleri isimden bulur. `meshSplitter.ts`: tek parça mesh'ten ayırır.
 - `src/vehicle/cupWheels.ts`: Palio'nun prosedürel jantları. `tempWheels.ts`: geçici tekerlekler (`?tempWheels` ile denenir).
 - `src/world/TyreEffects.ts`: lastik dumanı, toz ve lastik izleri. Üst sınırlar başta: `DESKTOP` ve `MOBILE`.
+- `src/world/nature/`: pistin canlı çevresi, hepsi kodla çizilir. `flora.ts` çiçek, ot ve taş; `insects.ts` böcekler; `cowModel.ts` ineğin şekli ve renkleri; `Herds.ts` sürülerin yeri (`HERDS`) ve davranışı. Görüş uzaklığı ve telefondaki sıklık `Nature.ts` başında.
 - `src/world/track.ts`: pistin kontrol noktaları ve geometrisi. `sky.ts`: güneş açısı ve ışık.
 
 ## Model kaynakları

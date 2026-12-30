@@ -7,6 +7,8 @@ export const KERB_WIDTH = 0.95;
 const SHOULDER_START = ROAD_HALF + 1.2;
 const SHOULDER_END = ROAD_HALF + 8;
 const SPACING = 1.2;
+/** Arazi ızgarası (m) */
+const CELL = 7, HALF_X = 640, HALF_Z = 560, CENTER_Z = 60;
 
 // Kapalı devre (x, z). Aynı doğrultudaki noktalar düzlükleri oluşturur.
 const CONTROL_POINTS: [number, number][] = [
@@ -143,6 +145,21 @@ export class Track {
     return near + (hills - near) * smoothstep(14, 120, dist);
   }
 
+  /** Çizilen yüzeyin yüksekliği: banket ile arazi üçgenlerinden hangisi üstteyse. `corners` hesaplanan köşeleri saklar. */
+  surfaceHeight(x: number, z: number, corners: Map<number, number>): number {
+    const gx = (x + HALF_X) / CELL, gz = (z + HALF_Z - CENTER_Z) / CELL, i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j;
+    const corner = (di: number, dj: number) => {
+      const key = (j + dj) * 1000 + i + di;
+      let y = corners.get(key);
+      if (y === undefined) corners.set(key, (y = this.terrainHeight(-HALF_X + (i + di) * CELL, -HALF_Z + (j + dj) * CELL + CENTER_Z)));
+      return y;
+    };
+    const b = corner(1, 0), c = corner(0, 1);
+    const land = u + v < 1 ? corner(0, 0) * (1 - u - v) + b * u + c * v : corner(1, 1) * (u + v - 1) + c * (1 - u) + b * (1 - v);
+    const { index, dist, offset } = this.nearest(x, z);
+    return dist < SHOULDER_END ? Math.max(land, this.point(this.samples[index], offset).y) : land;
+  }
+
   // --- Mesh verileri -------------------------------------------------------
 
   buildAsphalt(): MeshData {
@@ -214,11 +231,10 @@ export class Track {
 
   buildTerrain(): MeshData {
     const m = newMesh();
-    const cell = 7, hx = 640, hz = 560;
-    const nx = Math.ceil((2 * hx) / cell), nz = Math.ceil((2 * hz) / cell);
+    const nx = Math.ceil((2 * HALF_X) / CELL), nz = Math.ceil((2 * HALF_Z) / CELL);
     for (let j = 0; j <= nz; j++)
       for (let i = 0; i <= nx; i++) {
-        const x = -hx + i * cell, z = -hz + j * cell + 60;
+        const x = -HALF_X + i * CELL, z = -HALF_Z + j * CELL + CENTER_Z;
         m.positions.push(x, this.terrainHeight(x, z), z);
         m.uvs.push(x / 7, z / 7);
         m.colors.push(...groundColor(x, z));

@@ -20,6 +20,8 @@ export class World {
   /** Start çizgisi (m), takın altında */
   readonly startLine = 125;
   readonly ramps: { s: number; offset: number }[] = [];
+  /** Yola yakın ağaçlar */
+  readonly trees: { x: number; z: number }[] = [];
   private random = rng(1966);
 
   constructor(private physics: RAPIER.World) {
@@ -193,7 +195,10 @@ export class World {
       const y = t.terrainHeight(x, z) - 0.15;
       q.setFromAxisAngle(UP, r() * Math.PI * 2);
       list.push(new Matrix4().compose(new Vector3(x, y, z), q, scale.set(size * (0.9 + r() * 0.2), size, size * (0.9 + r() * 0.2))));
-      if (t.nearest(x, z).dist < 60) this.physics.createCollider(RAPIER.ColliderDesc.cylinder(2, 0.24 * size).setTranslation(x, y + 2, z));
+      if (t.nearest(x, z).dist < 60) {
+        this.trees.push({ x, z });
+        this.physics.createCollider(RAPIER.ColliderDesc.cylinder(2, 0.24 * size).setTranslation(x, y + 2, z));
+      }
     };
     // Ana düzlükte kavak sırası: güneş arkadan vurur, gölgeler yola düşer
     for (let d = 150; d < 560; d += 15) {
