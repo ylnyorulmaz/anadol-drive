@@ -26,6 +26,8 @@ class Trail {
   dark = 0;
   /** Yazılan parçanın sırası; -1: iz yok */
   quad = -1;
+  /** O parça alındığında toplam kaçıncıydı */
+  serial = 0;
   /** Yazılan parçanın başlangıç kenarı: sol, sağ ve koyuluk */
   readonly from = { mid: new Vector3(), left: new Vector3(), right: new Vector3(), dark: 0 };
   /** Birikmiş parçacık kesri */
@@ -348,6 +350,7 @@ class Marks {
   private readonly dirty = new Dirty();
   private readonly head: { value: number };
   private used = 0;
+  private taken = 0;
 
   constructor(private readonly count: number) {
     const geometry = new BufferGeometry();
@@ -378,6 +381,8 @@ class Marks {
   draw(trail: Trail, at: Vector3, up: Vector3) {
     const { from } = trail;
     const alive = trail.dark > 0.02;
+    // Araba yerinde patinaj yaparken halka dönüp parçasını başkasına vermiş olabilir
+    if (this.taken - trail.serial >= this.count) trail.quad = -1;
     if (trail.quad < 0) {
       if (!alive || !this.edges(trail.at, trail.at, at, up)) return; // yerinde patinaj: araba kımıldayınca başlar
       from.mid.copy(trail.at);
@@ -416,7 +421,9 @@ class Marks {
   }
 
   /** Sıradaki parçayı alır; şimdilik boyu sıfır */
-  private take({ from }: Trail) {
+  private take(trail: Trail) {
+    const { from } = trail;
+    trail.serial = this.taken++;
     const q = this.head.value;
     this.head.value = (q + 1) % this.count;
     this.used = Math.min(this.count, this.used + 1);
