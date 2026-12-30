@@ -95,13 +95,13 @@ export interface EngineProfile {
 }
 
 /**
- * Anadol A1 — 1198 cc Ford Kent, itme çubuklu OHV, tek karbüratör, dar tek egzoz.
+ * Bozkır 66 — 1198 cc Ford Kent, itme çubuklu OHV, tek karbüratör, dar tek egzoz.
  * Yumuşak, sıcak, tok, yaşlı. Hafif sallanan 800 rpm rölanti, tatlı supap tıkırtısı,
  * karbüratör emiş homurtusu ve 1./geri viteste hafif klasik dişli sesi.
  */
-const anadolA1: EngineProfile = {
-  id: 'anadol-a1',
-  name: 'Anadol A1',
+const bozkir66: EngineProfile = {
+  id: 'bozkir-66',
+  name: 'Bozkır 66',
   idleRpm: 800,
   limitRpm: 5500,
   camOpenRpm: 4200,
@@ -151,13 +151,13 @@ const anadolA1: EngineProfile = {
 };
 
 /**
- * Doğan SLX — 1.6 enjeksiyonlu, arkadan itiş.
+ * Atmaca SLX — 1.6 enjeksiyonlu, arkadan itiş.
  * Gırtlaktan, tok ve hafif metalik sokak egzozu; 3000 rpm üstünde dolgun hırıltı,
  * gaz kesilince tek tük tok pat pat, hıza bağlı ince diferansiyel uğultusu.
  */
-const doganSlx: EngineProfile = {
-  id: 'dogan-slx',
-  name: 'Doğan SLX',
+const atmacaSlx: EngineProfile = {
+  id: 'atmaca-slx',
+  name: 'Atmaca SLX',
   idleRpm: 850,
   limitRpm: 6200,
   camOpenRpm: 3000,
@@ -207,14 +207,14 @@ const doganSlx: EngineProfile = {
 };
 
 /**
- * Palio Cup — 1.6 16V yarış motoru, düz geçişli egzoz.
+ * Poyraz Cup — 1.6 16V yarış motoru, düz geçişli egzoz.
  * Kuru, diri, sportif ve keskin — kulak tırmalamadan tiz harmonikli.
  * 950 rpm diri rölanti, baskın hava kutusu emmesi, 4500 rpm üstünde açılan yarış sesi,
  * gaz kesilince çıtırtı/patlama, ölçülü düz dişli şanzıman iniltisi, sert vites.
  */
-const palioCup: EngineProfile = {
-  id: 'palio-cup',
-  name: 'Palio Cup',
+const poyrazCup: EngineProfile = {
+  id: 'poyraz-cup',
+  name: 'Poyraz Cup',
   idleRpm: 950,
   limitRpm: 7000,
   camOpenRpm: 4500,
@@ -264,13 +264,13 @@ const palioCup: EngineProfile = {
 };
 
 /**
- * Murat 131 — 1.3 itme çubuklu, tek karbüratör, arkadan itiş.
- * Doğan'ın kardeşi ama daha ince ve daha uysal: belirgin supap tıkırtısı, karbüratör emişi,
+ * Hacıağa 131 — 1.3 itme çubuklu, tek karbüratör, arkadan itiş.
+ * Atmaca'nın kardeşi ama daha ince ve daha uysal: belirgin supap tıkırtısı, karbüratör emişi,
  * hafif metalik egzoz, 4 vitesle yolda yükselen devir ve diferansiyel uğultusu.
  */
-const murat131: EngineProfile = {
-  id: 'murat-131',
-  name: 'Murat 131',
+const haciaga131: EngineProfile = {
+  id: 'haciaga-131',
+  name: 'Hacıağa 131',
   idleRpm: 850,
   limitRpm: 5900,
   camOpenRpm: 3600,
@@ -430,16 +430,16 @@ const napoliSprint: EngineProfile = {
 };
 
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
-  'anadol-a1': anadolA1,
-  'dogan-slx': doganSlx,
-  'palio-cup': palioCup,
-  'murat-131': murat131,
+  'bozkir-66': bozkir66,
+  'atmaca-slx': atmacaSlx,
+  'poyraz-cup': poyrazCup,
+  'haciaga-131': haciaga131,
   'bavyera-16v': bavyera16v,
   'napoli-sprint': napoliSprint,
 };
 
 export function getEngineProfile(id: string): EngineProfile {
-  return ENGINE_PROFILES[id] ?? doganSlx;
+  return ENGINE_PROFILES[id] ?? atmacaSlx;
 }
 
 export function cloneProfile(p: EngineProfile): EngineProfile {
