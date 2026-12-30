@@ -11,6 +11,7 @@ import { createCupWheels } from './cupWheels';
 import { splitSteering, splitWheels } from './meshSplitter';
 import { openPaintedGlass } from './paintedGlass';
 import { makePaintable, type Painter } from './repaint';
+import { type Sticker, StickerUniforms } from './stickers';
 import { simplified } from './simplify';
 import { createTempWheels } from './tempWheels';
 import { findWheels, type WheelParts } from './wheelFinder';
@@ -36,6 +37,7 @@ export class CarModel {
   private shadow = createContactShadow();
   private tintedGlass: MeshStandardMaterial | null = null;
   private painters: Painter[] = [];
+  private stickers: StickerUniforms;
 
   static async load(cfg: CarConfig): Promise<CarModel> {
     const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + cfg.modelPath);
@@ -87,12 +89,14 @@ export class CarModel {
     this.rigSteering(body);
     if (MERGE_STATIC_PARTS) mergeByMaterial(body);
     this.root.add(this.shadow);
+    this.stickers = new StickerUniforms(cfg.model.stickers);
     this.painters = this.collectPaint();
   }
 
-  /** Kaportayı boyar; null fabrika rengi */
-  paint(color: number | null) {
+  /** Kaportayı boyar ve sticker'ları yapıştırır; renk null ise fabrika rengi */
+  paint(color: number | null, sticker?: Sticker) {
     this.painters.forEach((p) => p(color));
+    if (sticker) this.stickers.set(sticker, color ?? this.cfg.model.paint.factory);
   }
 
   private collectPaint(): Painter[] {
@@ -100,7 +104,7 @@ export class CarModel {
     this.root.traverse((o) => {
       if (!(o instanceof Mesh) || o === this.shadow) return;
       const m = o.material as MeshStandardMaterial;
-      if (!seen.has(m) && paint.materials.test(m.name)) seen.set(m, makePaintable(m, paint, o, this.root));
+      if (!seen.has(m) && paint.materials.test(m.name)) seen.set(m, makePaintable(m, paint, this.stickers, o, this.root));
     });
     return [...seen.values()];
   }
@@ -143,6 +147,7 @@ export class CarModel {
     if (this.tintedGlass) copy.tintedGlass = (own.get(this.tintedGlass) as MeshStandardMaterial) ?? null;
     if (this.brakeLamp) copy.brakeLamp = (own.get(this.brakeLamp) as MeshStandardMaterial) ?? null;
     copy.setInsideView(false);
+    copy.stickers = new StickerUniforms(this.cfg.model.stickers); // rakipler sticker'sız
     copy.painters = copy.collectPaint();
     copy.paint(color);
     return copy;

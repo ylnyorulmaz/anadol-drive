@@ -1,4 +1,5 @@
 import type { PaintConfig } from './vehicle/repaint';
+import type { StickerSpots } from './vehicle/stickers';
 
 /** Araç ayarları. SI birimleri: metre, kg, saniye, Newton, radyan. Araç ekseni: +Z ileri, +X sol, +Y yukarı. */
 
@@ -31,6 +32,7 @@ export interface CarConfig {
     cupWheels?: { frontZ: number; rearZ: number; halfTrack: number; radius: number; width: number; rimInches: number; spokes: number };
     /** Oyuncunun ve rakiplerin boyanacağı malzemeler */
     paint: PaintConfig;
+    stickers: StickerSpots;
     /** Camları opak boyanmış modelde cam bölgeleri: doku pikseli cinsinden çokgenler */
     paintedGlass?: { textureSize: number; polygons: [number, number][][] };
   };
@@ -140,7 +142,11 @@ const anadolA1: CarConfig = {
   blurb: 'Sakin ve yumuşak, ne yapacağı belli.',
   modelPath: 'models/anadol-a1.glb',
   drivetrain: 'RWD',
-  model: { forward: '-x', paint: { materials: /paint_anadol/i, factory: 0xb5191d } },
+  model: {
+    forward: '-x',
+    paint: { materials: /paint_anadol/i, factory: 0xb5191d },
+    stickers: { door: { z: -0.13, y: 0.66, r: 0.19 }, roofZ: -0.22, hoodZ: 1.35, sillY: 0.4 },
+  },
 
   mass: 920,
   comHeight: 0.52,
@@ -192,6 +198,7 @@ const doganSlx: CarConfig = {
     length: 4.31,
     steeringBox: { min: [0.2, 0.55, 0.28], max: [0.6, 0.93, 0.46], tilt: 0.35 },
     paint: { materials: /lambert2SG/, factory: 0x86112d, lampBox: { min: [0.3, 0.45, -2.6], max: [0.8, 0.605, -1.9] } },
+    stickers: { door: { z: 0.34, y: 0.6, r: 0.18 }, roofZ: -0.42, hoodZ: 1.42, sillY: 0.27 },
     paintedGlass: {
       textureSize: 2048,
       polygons: [
@@ -258,6 +265,7 @@ const palioCup: CarConfig = {
     glassMaterials: /^(g8m3|g7m2|g6m3|g11m2|g10m3|g3m0)/,
     glossyMaterials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0|g3m)/,
     paint: { materials: /^(g10m1|g9m1|g8m1|g7m0|g6m1|g0m3|g11m0)/, factory: 0x85ff00 },
+    stickers: { door: { z: 0.31, y: 0.6, r: 0.21 }, roofZ: -0.45, hoodZ: 1.42, sillY: 0.32 },
     cupWheels: { frontZ: 1.05, rearZ: -1.28, halfTrack: 0.71, radius: 0.298, width: 0.195, rimInches: 15, spokes: 8 },
   },
 
