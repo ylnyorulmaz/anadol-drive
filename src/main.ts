@@ -15,6 +15,7 @@ import { CarModel } from './vehicle/CarModel';
 import { PHYSICS_DT } from './vehicle/CarPhysics';
 import { simplifierReady } from './vehicle/simplify';
 import { Atmosphere } from './world/sky';
+import { TyreEffects } from './world/TyreEffects';
 import { World } from './world/World';
 
 async function start() {
@@ -37,6 +38,8 @@ async function start() {
   physics.timestep = PHYSICS_DT;
   const world = new World(physics);
   scene.add(world.group, ...models.map((m) => m.root));
+  const tyres = new TyreEffects(sky.dir);
+  scene.add(tyres.group);
   physics.step(); // ışın sorguları için ilk indeks
 
   const audio = new AudioEngine((on) => hud.setSound(on));
@@ -65,6 +68,7 @@ async function start() {
     }
     rivals = [];
     race = null;
+    tyres.clear();
   };
   const newRace = () => {
     clearRace();
@@ -165,6 +169,7 @@ async function start() {
     preview = index;
     if (first || index === null) aimView();
     rivals.forEach((r) => (r.model.root.visible = index === null));
+    tyres.group.visible = index === null;
     if (index === null) {
       rig.setShowcase(false);
       rig.jump();
@@ -289,6 +294,7 @@ async function start() {
     if (car.y < -40) reset(); // haritadan düştüyse
 
     draw(accumulator / PHYSICS_DT, dt, input.readLook());
+    tyres.update(Math.min(dt, 0.1), car, rivals);
     audio.update(dt, { car, rivals, race, camera, cameraMode: rig.showcase ? 0 : rig.mode });
     hud.update(car.physics);
     hud.updateRace(race);

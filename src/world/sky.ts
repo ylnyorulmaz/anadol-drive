@@ -12,7 +12,8 @@ const SHADOW_SIZE = 2048;
 
 export class Atmosphere {
   readonly sun = new DirectionalLight(0xffb870, 6.2);
-  private dir = new Vector3().setFromSphericalCoords(1, ((90 - SUN_ELEVATION) * Math.PI) / 180, (SUN_AZIMUTH * Math.PI) / 180);
+  /** Zeminden güneşe */
+  readonly dir = new Vector3().setFromSphericalCoords(1, ((90 - SUN_ELEVATION) * Math.PI) / 180, (SUN_AZIMUTH * Math.PI) / 180);
   private right = new Vector3();
   private up = new Vector3();
   private center = new Vector3();
