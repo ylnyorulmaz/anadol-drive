@@ -32,6 +32,10 @@ export class CarPhysics {
   /** Görsel taraf bunları okur */
   readonly spin = [0, 0, 0, 0];
   readonly suspension = [0, 0, 0, 0];
+  /** Tekerleğin bastığı yer: 0 havada, 1 asfalt, 2 çim/toprak */
+  readonly surface = [0, 0, 0, 0];
+  /** Lastiğin zemine sürtünme hızı (m/s); tutunurken 0. Duman, toz ve iz bundan çıkar, sürüşü etkilemez. */
+  readonly slide = [0, 0, 0, 0];
   steerAngle = 0;
   /** Bu hızda direksiyonun açabileceği en büyük açı */
   steerLimit = 0.5;
@@ -164,6 +168,8 @@ export class CarPhysics {
     this.sinceSwing = 9;
     this.thrown = this.tipping = false;
     this.upright = 1;
+    this.surface.fill(0);
+    this.slide.fill(0);
     this.drivetrain.reset();
   }
 
@@ -256,6 +262,18 @@ export class CarPhysics {
       const patinaj = demand > 1 ? Math.min(6, (demand - 1) * 12) * Math.sign(engine) : 0;
       if (contact && driven && engine !== 0 && demand > 1) {
         maxSpin = Math.max(maxSpin, clamp((demand - 1) * 1.4, 0, 1));
+      }
+      this.surface[i] = contact ? (onGrass ? 2 : 1) : 0;
+      this.slide[i] = 0;
+      if (contact) {
+        const { x, z } = this.wheels[i].center, turn = front ? this.steerAngle : 0;
+        const along = vLong - yawRate * x, across = vLat + yawRate * z;
+        const roll = Math.abs(along * Math.cos(turn) + across * Math.sin(turn));
+        const side = Math.abs(across * Math.cos(turn) - along * Math.sin(turn));
+        // Yanda: lastiğin esneyerek taşıdığı açının üstü. Boyda: kilit, patinaj ya da tutunma sınırına dayanan fren (ABS yok).
+        const scrub = Math.max(0, side - ((grip * load) / cornering) * Math.max(speedAbs, 1.5));
+        const drag = locked ? roll : Math.max(Math.abs(patinaj), 0.35 * roll * clamp((brakeForce / (grip * load) - 0.55) / 0.35, 0, 1));
+        this.slide[i] = Math.hypot(scrub, drag);
       }
       const rolling = locked && contact ? 0 : (vLong + patinaj) / this.wheels[i].radius;
       this.spin[i] = (this.spin[i] + rolling * dt) % (Math.PI * 2);
