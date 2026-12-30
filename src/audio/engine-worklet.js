@@ -4,12 +4,15 @@
  *
  * Sıcak, organik, kulak yormayan egzoz/emme/mekanik modeli:
  * - Ham beyaz gürültü ve sert türevlendirici yok; filtrelenmiş sıcak yanma havası
+ * - Her ateşlemede supap açılırken çıkan kısa basınç vuruşu (pulseEdge): gırtlağı ve orta frekansları o besler
  * - Geniş, doğal Q'lu rezonans formantları + 24 dB/oktav yumuşak düşük geçiren
  * - Sıfır dinamik bellek ayırma (process içinde), NaN/denormal korumalı.
  */
 
 const FIRING_ORDER = [0, 2, 3, 1];
 const MAX_PULSES = 12;
+/** Darbe zarfları: yükselme, sönme, emilme yükselmesi, emilme sönmesi, gürültü, vuruş yükselmesi, vuruş sönmesi, supap */
+const ENVELOPES = 8;
 const DELAY_SIZE = 2048;
 const DELAY_MASK = DELAY_SIZE - 1;
 const TWO_PI = Math.PI * 2;
@@ -93,12 +96,13 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.pActive = new Uint8Array(MAX_PULSES);
     this.pAge = new Float32Array(MAX_PULSES);
     this.pAmp = new Float32Array(MAX_PULSES);
-    this.pAttack = new Float32Array(MAX_PULSES);
-    this.pDecay = new Float32Array(MAX_PULSES);
+    this.pLife = new Float32Array(MAX_PULSES);
     this.pNoiseAmp = new Float32Array(MAX_PULSES);
-    this.pNoiseDecay = new Float32Array(MAX_PULSES);
-    this.pIntakeAmp = new Float32Array(MAX_PULSES);
     this.pValveAmp = new Float32Array(MAX_PULSES);
+    this.pEdgeAmp = new Float32Array(MAX_PULSES);
+    // Üstel zarflar: her örnekte Math.exp yerine sabit çarpanla söner (telefonda işlemciyi rahatlatır)
+    this.env = Array.from({ length: ENVELOPES }, () => new Float64Array(MAX_PULSES));
+    this.envMul = Array.from({ length: ENVELOPES }, () => new Float64Array(MAX_PULSES));
     this.pCursor = 0;
 
     // Egzoz gecikme hattı (manifold + boru yansıması)
@@ -124,6 +128,7 @@ class EngineProcessor extends AudioWorkletProcessor {
 
     // Vites geçişi mekanik "klak"
     this.clunkEnv = 0;
+    this.clunkRise = 0;
     this.clunkPhase1 = 0;
     this.clunkPhase2 = 0;
     this.clunkFreq1 = 195;
@@ -174,6 +179,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.throttle = this.targetThrottle;
     this.prevThrottle = this.targetThrottle;
     this.liftOffEnergy = 0;
+    /** Vites geçişinde gazın kesilme oranı; yumuşatılır ki geçişte çıt sesi olmasın */
+    this.shiftCut = this.targetShifting ? 0.9 : 0;
     this.speed = this.targetSpeed;
     this.clutchSlip = this.targetClutchSlip;
     this.pitchScale = this.targetPitchScale;
@@ -191,6 +198,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       pulseAttackMs: 0.7,
       pulseDecayMs: 5.5,
       combustNoise: 0.22,
+      pulseEdge: 1.2,
+      pulseEdgeMs: 0.6,
       exhaustDelayMs: 8.2,
       exhaustFeedback: 0.34,
       exhaustDamping: 0.55,
@@ -377,7 +386,7 @@ class EngineProcessor extends AudioWorkletProcessor {
   updateDynamicFilters() {
     const P = this.profile;
     const rpmNorm = clamp((this.rpm - P.idleRpm) / Math.max(500, P.limitRpm - P.idleRpm), 0, 1.1);
-    const load = this.targetShifting ? this.throttle * 0.12 : this.throttle;
+    const load = this.throttle * (1 - this.shiftCut);
     const camOpen = clamp((this.rpm - P.camOpenRpm) / Math.max(600, P.limitRpm - P.camOpenRpm), 0, 1);
 
     // Gaz kesilince tını koyulaşır; tam gaz yüksek devirde pürüzsüzce açılır (asla tiz cızırtıya kaçmaz)
@@ -408,6 +417,8 @@ class EngineProcessor extends AudioWorkletProcessor {
   triggerClunk(intensity) {
     const P = this.profile;
     this.clunkEnv = clamp(intensity * P.shiftClunkGain, 0, 0.95);
+    this.clunkRise = 0;
+    this.clunkPhase1 = this.clunkPhase2 = 0;
     this.clunkFreq1 = 185 * P.shiftClunkPitch * (0.95 + this.rand01() * 0.1);
     this.clunkFreq2 = 580 * P.shiftClunkPitch * (0.95 + this.rand01() * 0.1);
   }
@@ -424,7 +435,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const cyl = FIRING_ORDER[idx];
     const P = this.profile;
     const rpmNorm = clamp((this.rpm - P.idleRpm) / Math.max(500, P.limitRpm - P.idleRpm), 0, 1);
-    const load = this.targetShifting ? 0.08 : this.throttle;
+    const load = this.throttle * (1 - this.shiftCut);
     const idleFactor = 1 - rpmNorm * 0.72;
     const decelFactor = (1 - load) * rpmNorm * 0.35;
     const jitterScale = (0.0022 * idleFactor + 0.0012 * decelFactor) * P.irregularity;
@@ -442,17 +453,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (this.targetLimiter) {
       this.limiterCount = (this.limiterCount + 1) % 11;
       if (this.limiterCount >= 7) {
-        const slot = this.pCursor;
-        this.pCursor = (this.pCursor + 1) % MAX_PULSES;
-        this.pActive[slot] = 1;
-        this.pAge[slot] = 0;
-        this.pAmp[slot] = 0.05;
-        this.pAttack[slot] = 0.0009;
-        this.pDecay[slot] = 0.003;
-        this.pNoiseAmp[slot] = 0.03;
-        this.pNoiseDecay[slot] = 0.002;
-        this.pIntakeAmp[slot] = 0.06;
-        this.pValveAmp[slot] = P.valveTick * 0.55;
+        this.startPulse(0.05, 0.0009, 0.003, 0.03, 0.002, 0, P.valveTick * 0.55);
         return;
       }
     } else {
@@ -460,7 +461,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
 
     const rpmNorm = clamp((this.rpm - P.idleRpm) / Math.max(500, P.limitRpm - P.idleRpm), 0, 1.1);
-    const effThrottle = this.targetShifting ? this.throttle * 0.1 : this.throttle;
+    const effThrottle = this.throttle * (1 - this.shiftCut);
     const load = clamp(effThrottle + this.clutchSlip * 0.22, 0, 1);
     const overrun = (1 - effThrottle) * rpmNorm;
 
@@ -475,22 +476,43 @@ class EngineProcessor extends AudioWorkletProcessor {
     const decayScale = (1.14 - load * 0.22) * (1 + overrun * 0.28);
     const decay = clamp(Math.min(baseDecay * decayScale, firePeriod * 0.72), 0.0016, 0.019);
 
-    const baseAmp = 0.28 + load * 0.72 + overrun * P.overrunRumble * 0.26;
+    const baseAmp = 0.2 + load * 0.5 + overrun * P.overrunRumble * 0.2;
     const camBoost = 1 + clamp((this.rpm - P.camOpenRpm) / Math.max(600, P.limitRpm - P.camOpenRpm), 0, 1) * 0.2;
 
+    // Vuruş ateşlemeden ateşlemeye biraz değişir: eski karbüratörlü motorun canlılığı burada
+    const edge = P.pulseEdge * (0.34 + load * 0.66) * cylGain * camBoost * (1 + this.rand() * 0.16 * P.irregularity);
+    this.startPulse(
+      baseAmp * cylGain * camBoost, attack, decay,
+      P.combustNoise * (0.28 + load * 0.85) * cylGain, Math.min(decay * 0.55, 0.0045),
+      edge, P.valveTick * (0.65 + rpmNorm * 0.55) * (0.9 + this.rand01() * 0.2),
+    );
+    this.intakeEnv = Math.min(1.2, this.intakeEnv + (0.14 + load * 0.9) * cylGain * 0.5);
+  }
+
+  startPulse(amp, attack, decay, noiseAmp, noiseDecay, edgeAmp, valveAmp) {
     const slot = this.pCursor;
     this.pCursor = (this.pCursor + 1) % MAX_PULSES;
     this.pActive[slot] = 1;
     this.pAge[slot] = 0;
-    this.pAmp[slot] = baseAmp * cylGain * camBoost;
-    this.pAttack[slot] = attack;
-    this.pDecay[slot] = decay;
-    this.pNoiseAmp[slot] = P.combustNoise * (0.28 + load * 0.85) * cylGain;
-    this.pNoiseDecay[slot] = Math.min(decay * 0.55, 0.0045);
-    this.pIntakeAmp[slot] = (0.14 + load * 0.9) * cylGain;
-    this.pValveAmp[slot] = P.valveTick * (0.65 + rpmNorm * 0.55) * (0.9 + this.rand01() * 0.2);
+    this.pLife[slot] = decay * 7.5;
+    this.pAmp[slot] = amp;
+    this.pNoiseAmp[slot] = noiseAmp;
+    this.pEdgeAmp[slot] = edgeAmp;
+    this.pValveAmp[slot] = valveAmp;
+    const edgeDecay = clamp(this.profile.pulseEdgeMs, 0.1, 2) * 0.001;
+    this.setEnvelope(0, slot, attack);
+    this.setEnvelope(1, slot, decay);
+    this.setEnvelope(2, slot, attack * 3.4);
+    this.setEnvelope(3, slot, decay * 1.9);
+    this.setEnvelope(4, slot, noiseDecay);
+    this.setEnvelope(5, slot, edgeDecay * 0.3);
+    this.setEnvelope(6, slot, edgeDecay);
+    this.setEnvelope(7, slot, 0.00045);
+  }
 
-    this.intakeEnv = Math.min(1.2, this.intakeEnv + this.pIntakeAmp[slot] * 0.5);
+  setEnvelope(i, slot, tau) {
+    this.env[i][slot] = 1;
+    this.envMul[i][slot] = Math.exp(-this.invSr / tau);
   }
 
   process(_inputs, outputs) {
@@ -514,6 +536,10 @@ class EngineProcessor extends AudioWorkletProcessor {
     const invTanhDrive = 1 / Math.tanh(satDrive);
 
     const gear = this.targetGear;
+    const [eRise, eFall, eRar1, eRar2, eNoise, eEdge1, eEdge2, eValve] = this.env;
+    const [mRise, mFall, mRar1, mRar2, mNoise, mEdge1, mEdge2, mValve] = this.envMul;
+    const shiftTarget = this.targetShifting ? 0.9 : 0;
+
     const lowGearFactor = gear === 1 ? 1.0 : gear === -1 ? 1.25 : 0.0;
 
     for (let i = 0; i < len; i++) {
@@ -526,6 +552,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.intakeMix += (this.targetIntakeMix - this.intakeMix) * fA;
       this.mechMix += (this.targetMechMix - this.mechMix) * fA;
       this.cabinMuffle += (this.targetCabinMuffle - this.cabinMuffle) * fA;
+
+      this.shiftCut += (shiftTarget - this.shiftCut) * fA;
 
       const dThr = this.prevThrottle - this.throttle;
       this.prevThrottle = this.throttle;
@@ -541,7 +569,7 @@ class EngineProcessor extends AudioWorkletProcessor {
 
       const effRpm = this.rpm * this.pitchScale;
       const rpmNorm = clamp((this.rpm - P.idleRpm) / Math.max(500, P.limitRpm - P.idleRpm), 0, 1.15);
-      const effThrottle = this.targetShifting ? this.throttle * 0.1 : this.throttle;
+      const effThrottle = this.throttle * (1 - this.shiftCut);
       const load = clamp(effThrottle + this.clutchSlip * 0.22, 0, 1);
 
       // --- 1) Krank fazı ilerletme (temel frekans = effRpm / 30 Hz) ---
@@ -573,23 +601,23 @@ class EngineProcessor extends AudioWorkletProcessor {
       for (let s = 0; s < MAX_PULSES; s++) {
         if (!this.pActive[s]) continue;
         const t = this.pAge[s];
-        const decay = this.pDecay[s];
-        if (t > decay * 7.5) {
+        if (t > this.pLife[s]) {
           this.pActive[s] = 0;
           continue;
         }
-        const att = this.pAttack[s];
-        const rise = 1 - Math.exp(-t / att);
-        const fall = Math.exp(-t / decay);
-        const rarefaction = (1 - Math.exp(-t / (att * 3.4))) * Math.exp(-t / (decay * 1.9));
-        const env = (rise * fall - 0.38 * rarefaction) * 2.45;
-        const nEnv = Math.exp(-t / this.pNoiseDecay[s]);
+        const pressure = ((1 - eRise[s]) * eFall[s] - 0.38 * (1 - eRar1[s]) * eRar2[s]) * 2.45;
+        pulseSum += this.pAmp[s] * pressure + this.pNoiseAmp[s] * eNoise[s] * warmNoise * 1.8 +
+          this.pEdgeAmp[s] * (eEdge2[s] - eEdge1[s]) * (1 + warmNoise * 1.5);
+        if (t < 0.0016) valveSum += this.pValveAmp[s] * eValve[s] * warmNoise;
 
-        pulseSum += this.pAmp[s] * env + this.pNoiseAmp[s] * nEnv * warmNoise * 1.8;
-
-        if (t < 0.0016) {
-          valveSum += this.pValveAmp[s] * Math.exp(-t / 0.00045) * warmNoise;
-        }
+        eRise[s] *= mRise[s];
+        eFall[s] *= mFall[s];
+        eRar1[s] *= mRar1[s];
+        eRar2[s] *= mRar2[s];
+        eNoise[s] *= mNoise[s];
+        eEdge1[s] *= mEdge1[s];
+        eEdge2[s] *= mEdge2[s];
+        eValve[s] *= mValve[s];
         this.pAge[s] = t + invSr;
       }
 
@@ -599,7 +627,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       const camOpen = clamp((this.rpm - P.camOpenRpm) / Math.max(600, P.limitRpm - P.camOpenRpm), 0, 1);
       const bodyGrowl = (0.22 + load * 0.78) * (0.4 + P.combustNoise * 0.7 + camOpen * 0.45);
       const crankBody =
-        Math.sin(fireRad) * (0.24 + load * 0.16 + overrun * P.overrunRumble * 0.16) +
+        Math.sin(fireRad) * (0.10 + load * 0.07 + overrun * P.overrunRumble * 0.10) +
         Math.sin(fireRad * 2 + 0.35) * (0.11 + bodyGrowl * 0.14) +
         Math.sin(fireRad * 3 + 0.8) * (bodyGrowl * 0.10) +
         Math.sin(fireRad * 0.5) * (0.06 + overrun * P.overrunRumble * 0.15) * P.irregularity;
@@ -689,11 +717,12 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (this.clunkEnv > 0.0005) {
         this.clunkPhase1 += this.clunkFreq1 * invSr;
         this.clunkPhase2 += this.clunkFreq2 * invSr;
+        this.clunkRise = Math.min(1, this.clunkRise + invSr / 0.0015);
         clunkSig = (
           Math.sin(this.clunkPhase1 * TWO_PI) * 0.65 +
           Math.sin(this.clunkPhase2 * TWO_PI) * 0.25 +
           warmNoise * 0.35
-        ) * this.clunkEnv * 0.45;
+        ) * this.clunkEnv * this.clunkRise * 0.45;
         this.clunkEnv *= Math.exp(-invSr / 0.02);
       }
 

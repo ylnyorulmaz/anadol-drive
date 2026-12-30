@@ -135,7 +135,7 @@ async function renderOne(profile: EngineProfile, label: ProfileRenderResult['lab
 }
 
 /**
- * Gerçek OfflineAudioContext ile tüm 3 profili rölanti, 3000 rpm ve kesicide 2'şer saniye render eder.
+ * Gerçek OfflineAudioContext ile bütün profilleri rölanti, 3000 rpm ve kesicide 2'şer saniye render eder.
  */
 export async function runOfflineVerification(): Promise<{ allPass: boolean; results: ProfileRenderResult[] }> {
   const results: ProfileRenderResult[] = [];

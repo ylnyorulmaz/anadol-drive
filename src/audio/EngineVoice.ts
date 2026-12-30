@@ -19,7 +19,7 @@ export interface NodeCounter {
 
 /**
  * Tek bir aracın motor sesi (AudioWorkletNode + GainNode + isteğe bağlı PannerNode).
- * Oyuncu veya rakip için kullanılabilir; dispose() tüm düğümleri söküp worklet'i durdurur.
+ * Oyuncu veya rakip için kullanılabilir; dispose() sesi kısıp tüm düğümleri söker, worklet'i durdurur.
  */
 export class EngineVoice {
   readonly worklet: AudioWorkletNode;
@@ -129,15 +129,18 @@ export class EngineVoice {
 
   dispose() {
     if (this.disposed) return;
+    this.setGain(0, 0.012); // birden kesilirse çıt diye ses çıkar
     this.disposed = true;
-    try {
-      this.worklet.port.postMessage({ type: 'stop' });
-    } catch {
-      // port zaten kapalı olabilir
-    }
-    this.worklet.disconnect();
-    this.gain.disconnect();
-    this.panner?.disconnect();
-    this.counter?.add(-this.nodeCount);
+    setTimeout(() => {
+      try {
+        this.worklet.port.postMessage({ type: 'stop' });
+      } catch {
+        // port zaten kapalı olabilir
+      }
+      this.worklet.disconnect();
+      this.gain.disconnect();
+      this.panner?.disconnect();
+      this.counter?.add(-this.nodeCount);
+    }, 90);
   }
 }
