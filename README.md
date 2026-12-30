@@ -14,7 +14,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 - **Rekor.** Her arabanın yarıştaki en iyi turu tarayıcıda saklanır. Çizgiyi geri geri geçmek ya da çimden kestirmek rekora yazılmaz.
 - **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
-- **Çevre.** Lastik dumanı, toz ve lastik izi; çiçekler, böcekler ve arabadan kaçan inekler.
+- **Çevre.** Lastik dumanı, toz ve lastik izi (gazı kesmek tek başına iz bırakmaz, fren ve kayma bırakır); çiçekler, böcekler ve arabadan kaçan inekler.
 - **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu.
 
 | # | Araba | Menüdeki güç ve ağırlık | Çekiş | Vites | Düz yolda son hız | Zangırdama başlar |
@@ -45,7 +45,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 
 Menüde oklar ya da W A S D gezer, Enter seçer, Esc geri döner.
 
-Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, üstte "Yola dön" ve "Menü". Orada vites hep otomatik başlar.
+Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, onların üstünde el freni, yukarıda "Yola dön" ve "Menü". Orada vites hep otomatik başlar.
 
 ## Bilgisayarında çalıştır
 

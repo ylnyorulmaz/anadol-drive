@@ -59,7 +59,8 @@
           <div data-key="KeyA" role="button" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg></div>
           <div data-key="KeyD" role="button" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></div>
         </div>
-        <div class="pad">
+        <div class="pad pedals">
+          <div data-key="Space" role="button" class="hand">El freni</div>
           <div id="brake" data-key="KeyS" role="button">Fren</div>
           <div data-key="KeyW" role="button" class="gas">Gaz</div>
         </div>
@@ -112,7 +113,7 @@
 
       <section data-screen="controls" class="panel" aria-labelledby="controls-title" hidden>
         <h1 id="controls-title">Kontroller</h1>
-        <p class="touch-help">Solda direksiyon, sağda gaz ve fren. Dururken fren geri gider. Takılırsan “Yola dön”e bas.</p>
+        <p class="touch-help">Solda direksiyon, sağda gaz ve fren. Dururken fren geri gider. Virajda arkayı kaydırmak için el frenine kısa bas. Takılırsan “Yola dön”e bas.</p>
         <dl id="keys">
           <dt>W A S D / oklar</dt><dd>Sür, fren, geri</dd>
           <dt>Space</dt><dd>El freni</dd>
@@ -138,7 +139,35 @@
         <button id="r-menu" type="button">Ana menü</button>
       </section>
     </div>
-    <div id="loading">Yükleniyor…</div>
+    <div id="loading">
+      <div class="sun"></div>
+      <svg class="hills" viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path fill="#c4574a" d="M0 190 L150 96 L250 150 L430 40 L590 158 L720 104 L880 182 L1060 60 L1210 150 L1330 100 L1480 170 L1600 112 V300 H0Z" />
+        <path fill="#ffe3b8" d="M430 40 L386 67 L412 74 L432 64 L450 80 L470 70Z M1060 60 L1016 90 L1044 92 L1062 82 L1082 98 L1100 90Z" />
+        <path fill="#8c3550" d="M0 232 C160 168 300 214 470 206 S780 150 960 210 1290 176 1600 226 V300 H0Z" />
+        <path fill="#2f7a6b" d="M0 268 C220 226 420 262 700 250 S1180 226 1600 262 V300 H0Z" />
+        <path fill="#1f5a55" d="M250 262 q8 -74 16 0Z M282 260 q9 -92 18 0Z M318 261 q7 -64 14 0Z M1236 250 q8 -78 16 0Z M1268 250 q10 -100 20 0Z M1306 252 q7 -60 14 0Z" />
+      </svg>
+      <div class="road"><div class="dashes"></div></div>
+      <div class="ride" aria-hidden="true">
+        <svg class="shell" viewBox="0 0 300 110">
+          <path fill="#fff1d6" d="M84 16 H176 L212 50 H62Z" />
+          <path fill="#1d4e68" d="M88 22 H126 V48 H70Z M133 22 H172 L200 48 H133Z" />
+          <path fill="#e23d2e" d="M14 52 Q15 46 24 46 H214 L278 54 Q287 56 287 64 V82 H12Z" />
+          <path fill="#fff1d6" d="M12 62 H287 V68 H12Z" />
+          <path fill="#7d1a23" d="M12 80 H287 V87 H12Z M29 86 a27 27 0 0 1 54 0Z M213 86 a27 27 0 0 1 54 0Z" />
+          <path fill="#ffd23f" d="M277 55 h8 v10 h-8Z" />
+          <path fill="#c9d3d6" d="M6 76 h10 v8 h-10Z M282 76 h12 v8 h-12Z" />
+        </svg>
+        <svg class="wheel" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#221a2b" /><circle cx="22" cy="22" r="13" fill="#d9e2e3" /><path stroke="#5b6b72" stroke-width="4" d="M22 10V34M10 22H34" /></svg>
+        <svg class="wheel front" viewBox="0 0 44 44"><circle cx="22" cy="22" r="22" fill="#221a2b" /><circle cx="22" cy="22" r="13" fill="#d9e2e3" /><path stroke="#5b6b72" stroke-width="4" d="M22 10V34M10 22H34" /></svg>
+      </div>
+      <div class="board">
+        <b>Anadolu Test Pisti</b>
+        <p id="loading-text" role="status">Yükleniyor, lütfen bekleyiniz</p>
+        <div id="loading-bar" role="progressbar" aria-label="Yükleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

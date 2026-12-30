@@ -40,6 +40,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 - Araba son hızına yaklaşınca zangırdar (`shake`; Bozkır 66'da 105, Hacıağa 131'de 112, Atmaca SLX'te 118 km/h'ten sonra): gövde, direksiyon, görüntü ve ses birlikte.
 - Hidrolik direksiyon hissi yok: dururken ağır, hızlandıkça hafif (`steering.parkingRate`).
 - Sert ve hızlı zikzak takla attırır (`rollover`). Yan yan toprağa ya da bordüre girmek de (`trip`). Tek yöne viraj asfaltta tek başına devirmez.
+- Gazı kesmek fren gibi görünmez ve duyulmaz: motor freni iz, duman ya da ötme çıkarmaz (`CarPhysics.coasting`, `COAST_SLACK`), egzoz patlamaları kısa sürer (`POP_WINDOW`). Fren, el freni ve gerçek savrulma çıkarır.
 - Toprak ve çimen arabayı sarsar, direksiyonu çeker.
 - Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
 - İneklerin çarpışması yoktur, kenara sıçrarlar: yarışın fiziği değişmesin diye.
@@ -48,7 +49,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 
 ### Açılış ve kare döngüsü
 
-Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Altı model de baştan yüklenir, sonra sahne, fizik dünyası, pist, ses, menü ve girdi kurulur; bütün arabalarla bir kare çizilir ki gölgelendiriciler hazır olsun.
+Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Altı model de baştan yüklenir (inen pay yükleme çubuğunda görünür), sonra sahne, fizik dünyası, pist, ses, menü ve girdi kurulur; bütün arabalarla bir kare çizilir ki gölgelendiriciler hazır olsun.
 
 Fizik sabit 120 Hz (`PHYSICS_DT`), çizim ekranın hızında. Her karede sırayla:
 
@@ -159,6 +160,8 @@ Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yenide
 
 `npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Ses dosyası ekleme, bütün sesler sentezlenir.
 
+Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, limitleyici, yumuşak kırpma. Seviyeleri yükseltirsen tepe 1'i geçmesin; yankının payı `ROOM`, hırıltı `RASP`.
+
 ## Tuzaklar
 
 - **Gölgelendirici yamaları.** `repaint.ts`, `flora.ts` ve `cowModel.ts`, Three.js'in kendi kodunda `#include <...>` satırlarını bulup değiştirir. Three.js sürümü yükselince bir satır kaybolursa hata çıkmaz, boya ya da rüzgâr sessizce durur. Yükseltmeden sonra gözle bak. Yamaya yeni bir dal eklersen `customProgramCacheKey` de ayrı olmalı.
@@ -166,10 +169,11 @@ Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yenide
 - **`offroad` ve `kerbs`.** Araba nerede olduğunu bu çarpışma listelerinden anlar. Yeni bir toprak ya da bordür yüzeyi eklersen listeye de ekle.
 - **Çarpışma ile görüntü.** Zemin, rampa ve kasislerde ikisi aynı veriden çıkar; birini ayrı değiştirme.
 - **Bellek.** Kare döngüsünde nesne yaratmaktan kaçın, var olan geçici vektörleri kullan. Rapier gövdesini `dispose()` ile bırak.
+- **Yükleme ekranı.** Çizimi ve yazısı `index.html` içinde, biçimi `style.css` başında. Yalnız `transform` oynat: modeller kurulurken sayfa donar, başka animasyon da donar.
 - **Yollar.** Site `/anadol-drive/` altında durur. Kodda model yolunu `import.meta.env.BASE_URL` ile kur, `/models/...` diye yazma.
 - **Geliştirme kodu.** `game` nesnesi ve `?sounds` paneli `import.meta.env.DEV` arkasında kalmalı. `?tempWheels` canlıda da çalışır.
 - **Telefon.** Dokunmatik ekran `html.touch` sınıfıyla ayrılır, efekt sınırları `(pointer: coarse)` ile seçilir. Arayüz değişikliğini dik ve yatay ekranda da düşün. Vites tuşu olmadığı için dokunmatikte sürüş otomatik başlar.
-- **iOS.** `touch.ts` basılı tuşları her olayda parmakların tam listesinden hesaplar; kalkan parmağı bildirmeyen iOS'ta fren takılı kalmasın diye. Tek tek basıldı/bırakıldı saymaya dönme.
+- **iOS.** `touch.ts` basılı tuşları her olayda parmakların tam listesinden hesaplar; kalkan parmağı bildirmeyen iOS'ta fren takılı kalmasın diye. Gazdaki parmak öbür pedala ancak `GRAZE` kadar içine girince geçer, gazı bırakırken fren yanmasın. Tek tek basıldı/bırakıldı saymaya dönme.
 - **Çözünürlük.** Kareler yavaşlarsa `pixelRatio` 0.75'e kadar düşer ve kendiliğinden geri çıkmaz.
 
 ## Bilinen eksikler
@@ -177,7 +181,7 @@ Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yenide
 - Çimden kestirme gitmek yarışta ilerleme sayılır; pistin ortasındaki çayırda dönmek bile tur saydırır. Rekora yazılmaz.
 - Tabelaların çarpışması yok, yoldan çıkan araba içinden geçer.
 - Oyun kolu desteği ve ikinci pist yok.
-- Altı modelin hepsi menüden önce iner; yükleme ekranı ilerleme göstermez.
+- Altı modelin hepsi (yaklaşık 15 MB) menüden önce iner.
 - Depoda kod için bir `LICENSE` dosyası yok.
 
 Birini düzeltirsen satırını buradan sil.

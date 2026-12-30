@@ -39,8 +39,12 @@ export class CarModel {
   private painters: Painter[] = [];
   private stickers: StickerUniforms;
 
-  static async load(cfg: CarConfig): Promise<CarModel> {
-    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + cfg.modelPath);
+  /** `progress`: dosyanın inen payı, 0..1 */
+  static async load(cfg: CarConfig, progress?: (part: number) => void): Promise<CarModel> {
+    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + cfg.modelPath, (e) => {
+      if (e.total > 0) progress?.(Math.min(1, e.loaded / e.total)); // sunucu boyu bildirmezse yalnız bitişi sayılır
+    });
+    progress?.(1);
     logNodes(cfg.name, gltf.scene);
     return new CarModel(cfg, gltf.scene);
   }
