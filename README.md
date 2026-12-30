@@ -26,7 +26,7 @@ Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, 
 ## Nerede ne var
 
 - `src/carsConfig.ts`: bütün araç ayarları. Yeni araç eklemek için listeye bir `CarConfig` ekle.
-- `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD, zangırdama, toprakta sarsıntı ve takla.
+- `src/vehicle/CarPhysics.ts`: Rapier araç denetleyicisi, lastik, süspansiyon, RWD/FWD, zangırdama, toprakta sarsıntı ve takla (zikzakta `rollover`, yan yan toprağa ya da bordüre girince `trip`).
 - `src/vehicle/repaint.ts`: arabaları tarayıcıda boyar, ayrı model gerekmez. Boyası dokuya gömülü yeni araçta `paint.baked` ile kaportanın rengini ver. Hazır renkler `src/settings.ts` içinde (`PAINTS`).
 - `src/vehicle/stickers.ts`: hazır şeritler ve yarış numaraları; kaportaya shader'da izdüşürülür, doku gerekmez. Yeni araçta yerlerini `stickers` ile ver.
 - `src/vehicle/Drivetrain.ts`: tork eğrisi, vites oranları, otomatik ve manuel şanzıman.

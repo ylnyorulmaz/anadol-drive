@@ -14,8 +14,8 @@ export class Car {
   readonly position = new Vector3();
   readonly rotation = new Quaternion();
 
-  constructor(world: RAPIER.World, readonly model: CarModel, offroad: Set<number>) {
-    this.physics = new CarPhysics(world, model.cfg, model.wheels, offroad);
+  constructor(world: RAPIER.World, readonly model: CarModel, offroad: Set<number>, kerbs: Set<number>) {
+    this.physics = new CarPhysics(world, model.cfg, model.wheels, offroad, kerbs);
   }
 
   get y() {

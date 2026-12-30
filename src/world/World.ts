@@ -15,6 +15,8 @@ export class World {
   readonly group = new Group();
   /** Çim/toprak yüzey collider'ları */
   readonly offroad = new Set<number>();
+  /** Bordür collider'ları */
+  readonly kerbs = new Set<number>();
   /** Start çizgisi (m), takın altında */
   readonly startLine = 125;
   readonly ramps: { s: number; offset: number }[] = [];
@@ -44,7 +46,7 @@ export class World {
       return addTrimesh(this.physics, data);
     };
     add(t.buildAsphalt(), asphalt);
-    add(t.buildKerbs(), kerb);
+    this.kerbs.add(add(t.buildKerbs(), kerb).handle);
     this.offroad.add(add(t.buildShoulders(), grass).handle);
     this.offroad.add(add(t.buildTerrain(), grass).handle);
   }
