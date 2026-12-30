@@ -40,6 +40,21 @@ export class CarPhysics {
   grounded = 0;
   /** İleri hız (m/s, geri giderken negatif) */
   speed = 0;
+  /** Zangırdama şiddeti (0..1); görüntü ve ses okur */
+  shake = 0;
+  /** Sürüş saati (s): titreşimin fazı */
+  clock = 0;
+  /** 1 = dik, 0 = yan yatmış, -1 = tavan üstünde */
+  upright = 1;
+
+  /** Takla salınımı: yumuşatılmış yanal yük (G), son savrulduğu yan, o yandan beri geçen süre ve birikmiş savrulma */
+  private latG = 0;
+  private swingSide = 0;
+  private sinceSwing = 9;
+  private swing = 0;
+  /** Yük az önce öbür yana geçti, sertliğine bakılıyor */
+  private thrown = false;
+  private tipping = false;
 
   private _slipAngle = 0;
   private _wheelSpin = 0;
@@ -145,6 +160,10 @@ export class CarPhysics {
     this.steerInput = this.steerAngle = this.speed = 0;
     this._slipAngle = this._wheelSpin = this._grassRatio = 0;
     this._locked = false;
+    this.shake = this.latG = this.swingSide = this.swing = 0;
+    this.sinceSwing = 9;
+    this.thrown = this.tipping = false;
+    this.upright = 1;
     this.drivetrain.reset();
   }
 
@@ -163,17 +182,23 @@ export class CarPhysics {
     const vLat = v.x * left.x + v.y * left.y + v.z * left.z;
     const speedAbs = Math.abs(vLong);
     this.speed = vLong;
+    this.clock += dt;
+    this.upright = 1 - 2 * (r.x * r.x + r.z * r.z);
 
     // --- Direksiyon: hız arttıkça yalnızca lastiğin taşıyabileceği açıya izin ver
     const rate = Math.abs(input.steer) < 0.01 || input.steer * this.steerInput < 0 ? S.returnRate : S.turnRate;
-    this.steerInput += clamp(input.steer - this.steerInput, -rate * dt, rate * dt);
+    const heavy = S.parkingRate + (1 - S.parkingRate) * Math.min(1, speedAbs / 10);
+    this.steerInput += clamp(input.steer - this.steerInput, -rate * heavy * dt, rate * heavy * dt);
     const limit = Math.min(S.maxAngle, (1.35 * this.wheelbase * T.gripFront * G) / Math.max(1, vLong * vLong) + 0.18);
     this.steerLimit = limit;
     const slip = vLong > 5 ? Math.atan2(vLat, vLong) : 0;
     // Otomatik kontra yalnızca gerçek arka savrulmada (>8°) devreye girsin; normal viraj girişini söndürmesin
     const yawRate = body.angvel().y;
     const oversteerSlip = slip * yawRate < 0 ? Math.sign(slip) * Math.max(0, Math.abs(slip) - 0.14) : 0;
-    this.steerAngle = clamp(this.steerInput * limit + oversteerSlip * S.counterSteer, -S.maxAngle, S.maxAngle);
+    // Zangırdayan araba düz gitmez, direksiyon elde hafif gezinir
+    this.shake = clamp((vLong * 3.6 - cfg.shake.from) / (cfg.shake.full - cfg.shake.from), 0, 1) * (this.grounded / 4);
+    const wander = this.shake * 0.004 * (Math.sin(this.clock * 13) + 0.6 * Math.sin(this.clock * 47));
+    this.steerAngle = clamp(this.steerInput * limit + oversteerSlip * S.counterSteer + wander, -S.maxAngle, S.maxAngle);
 
     // --- Pedallar ve vites. Otomatikte S dururken geri vitese geçirir; manuelde vitesi oyuncu seçer.
     const gears = this.drivetrain;
@@ -252,11 +277,14 @@ export class CarPhysics {
 
     // --- Gövde yatması: Rapier yanal kuvveti kütle merkezine yakın uygular (devrilmeyi önlemek için).
     // Eksik kalan momenti geri ekliyoruz; yumuşak yaylar arabayı virajın dışına yatırıyor.
-    const roll = clamp(sideForce, -8000, 8000) * cfg.comHeight * cfg.suspension.bodyRoll * dt;
+    const tipping = this.updateSwing(sideForce, speedAbs, dt);
+    const maxSide = tipping ? 12000 : 8000;
+    const lever = cfg.suspension.bodyRoll + (tipping ? cfg.rollover.lift : 0);
+    const roll = clamp(sideForce, -maxSide, maxSide) * cfg.comHeight * lever * dt;
     if (grounded >= 2) body.applyTorqueImpulse({ x: fwd.x * roll, y: fwd.y * roll, z: fwd.z * roll }, true);
 
     // --- Denge desteği: tekerlekler yerden kesilince yan yatmayı toparlar (tek yanı rampaya çıkma gibi)
-    if (grounded <= 2 && left.y > -0.9 && left.y < 0.9 && this.q.x ** 2 + this.q.z ** 2 < 0.35) {
+    if (!tipping && grounded <= 2 && left.y > -0.9 && left.y < 0.9 && this.q.x ** 2 + this.q.z ** 2 < 0.35) {
       const w = body.angvel();
       const rollRate = w.x * fwd.x + w.y * fwd.y + w.z * fwd.z;
       const j = (-left.y * 45 - rollRate * 7) * cfg.inertia.z * dt;
@@ -276,6 +304,35 @@ export class CarPhysics {
     for (let i = 0; i < 4; i++) {
       this.suspension[i] = vehicle.wheelSuspensionLength(i) ?? cfg.suspension.restLength;
     }
+  }
+
+  /**
+   * Sert zikzakta gövdenin salınımını biriktirir. Yük bir yandan öbürüne hızla geçtikçe artar, düz gidince söner.
+   * true: denge koptu, direksiyonu toplamayan takla atar.
+   */
+  private updateSwing(sideForce: number, speedAbs: number, dt: number): boolean {
+    const R = this.cfg.rollover;
+    this.latG += (sideForce / (this.cfg.mass * G) - this.latG) * Math.min(1, dt * 12);
+    this.sinceSwing += dt;
+    this.swing *= Math.exp(-dt / 2.5);
+    const load = Math.abs(this.latG);
+    if (load > R.minG) {
+      const side = Math.sign(this.latG);
+      if (side !== this.swingSide) {
+        this.thrown = this.sinceSwing < 0.5 && speedAbs * 3.6 > R.from;
+        if (this.thrown) this.swing += 0.6;
+      }
+      if (this.thrown && load > R.hardG) { // savrulma sertse bir kez daha say
+        this.swing += 0.6;
+        this.thrown = false;
+      }
+      this.swingSide = side;
+      this.sinceSwing = 0;
+    }
+    if (this.swing > 1) this.tipping = true;
+    // Direksiyonu toplayıp yükü boşaltan ya da yavaşlayan kurtarır
+    else if ((load < 0.3 && this.upright > 0.95) || speedAbs < 6) this.tipping = false;
+    return this.tipping;
   }
 
   dispose() {

@@ -47,6 +47,8 @@ async function start() {
     void import('./audio/SoundPanel').then(({ SoundPanel }) => new SoundPanel((active) => audio.setPanelSolo(active)));
   }
   const settings = loadSettings(models.length, CAMERA_NAMES.length);
+  const repaint = () => models.forEach((m) => m.paint(settings.colors[m.cfg.id] ?? null));
+  repaint();
   let car = new Car(physics, models[settings.car], world.offroad);
   const rig = new CameraRig(camera, car.model.cfg.cameras, physics);
   rig.mode = settings.camera;
@@ -153,6 +155,7 @@ async function start() {
   const draw = (alpha: number, dt = 0, look?: LookInput) => {
     car.render(alpha);
     rivals.forEach((r) => r.render(alpha));
+    rig.shake = car.physics.shake;
     rig.update(dt, car.position, car.rotation, car.physics.speed, (x, z) => world.track.terrainHeight(x, z), look);
     sky.follow(car.position);
   };
@@ -175,11 +178,12 @@ async function start() {
     }
   };
   const menu = new Menu({
-    settings, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera,
+    settings, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera, repaint,
     changed: (screen) => {
       input.release();
       audio.setPaused(screen !== null && screen !== 'results');
       setPreview(screen === 'race' || (screen !== null && screen !== 'results' && !isActive()) ? settings.car : null);
+      aimView(); // panelin boyu ekrandan ekrana değişir
       hud.show(driving && preview === null);
     },
   }, carsConfig);
@@ -230,9 +234,12 @@ async function start() {
   /** Menüde araba, soldaki panelin yanında (dikey ekranda üstünde) kalan boşluğa ortalanır */
   function aimView() {
     camera.aspect = innerWidth / innerHeight;
-    const shiftX = innerWidth > innerHeight ? -0.17 * innerWidth : 0, shiftY = innerWidth > innerHeight ? 0 : 0.2 * innerHeight;
-    if (preview !== null) camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
-    else camera.clearViewOffset();
+    const panel = document.querySelector('#screens > :not([hidden])')?.getBoundingClientRect();
+    if (preview !== null && panel) {
+      const wide = innerWidth > innerHeight;
+      const shiftX = wide ? -panel.right / 2 : 0, shiftY = wide ? 0 : (innerHeight - Math.max(panel.top, 160)) / 2;
+      camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
+    } else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -249,6 +256,8 @@ async function start() {
     }
   };
 
+  const flipped = document.querySelector('#flipped') as HTMLElement;
+  let flippedFor = 0;
   let last = performance.now(), accumulator = 0;
   const frame = (now: number) => {
     const dt = Math.max(0, (now - last) / 1000);
@@ -282,6 +291,9 @@ async function start() {
     audio.update(dt, { car, rivals, race, camera, cameraMode: rig.showcase ? 0 : rig.mode });
     hud.update(car.physics);
     hud.updateRace(race);
+    // Devrilip duran oyuncuya yola dönüşü hatırlat
+    flippedFor = car.physics.upright < 0.4 && Math.abs(car.physics.speed) < 4 ? flippedFor + dt : 0;
+    flipped.hidden = flippedFor < 0.8 || race?.state === 'finished';
     if (race?.state === 'finished') {
       if (menu.screen === null) menu.open('results');
       menu.updateResults(race);

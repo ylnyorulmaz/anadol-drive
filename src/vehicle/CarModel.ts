@@ -10,7 +10,7 @@ import { createContactShadow } from './contactShadow';
 import { createCupWheels } from './cupWheels';
 import { splitSteering, splitWheels } from './meshSplitter';
 import { openPaintedGlass } from './paintedGlass';
-import { repaint } from './repaint';
+import { makePaintable, type Painter } from './repaint';
 import { simplified } from './simplify';
 import { createTempWheels } from './tempWheels';
 import { findWheels, type WheelParts } from './wheelFinder';
@@ -35,6 +35,7 @@ export class CarModel {
 
   private shadow = createContactShadow();
   private tintedGlass: MeshStandardMaterial | null = null;
+  private painters: Painter[] = [];
 
   static async load(cfg: CarConfig): Promise<CarModel> {
     const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + cfg.modelPath);
@@ -86,6 +87,22 @@ export class CarModel {
     this.rigSteering(body);
     if (MERGE_STATIC_PARTS) mergeByMaterial(body);
     this.root.add(this.shadow);
+    this.painters = this.collectPaint();
+  }
+
+  /** Kaportayı boyar; null fabrika rengi */
+  paint(color: number | null) {
+    this.painters.forEach((p) => p(color));
+  }
+
+  private collectPaint(): Painter[] {
+    const { paint } = this.cfg.model, seen = new Map<Material, Painter>();
+    this.root.traverse((o) => {
+      if (!(o instanceof Mesh) || o === this.shadow) return;
+      const m = o.material as MeshStandardMaterial;
+      if (!seen.has(m) && paint.materials.test(m.name)) seen.set(m, makePaintable(m, paint, o, this.root));
+    });
+    return [...seen.values()];
   }
 
   /** Rakip için kopya: geometriyi paylaşır, kendi rengi ve stop lambası olur. */
@@ -119,7 +136,6 @@ export class CarModel {
       let mine = own.get(m);
       if (!mine) {
         mine = m.clone();
-        if (paint.materials.test(m.name)) repaint(mine as MeshStandardMaterial, color, paint.lampBox, o, copy.root);
         own.set(m, mine);
       }
       o.material = mine;
@@ -127,6 +143,8 @@ export class CarModel {
     if (this.tintedGlass) copy.tintedGlass = (own.get(this.tintedGlass) as MeshStandardMaterial) ?? null;
     if (this.brakeLamp) copy.brakeLamp = (own.get(this.brakeLamp) as MeshStandardMaterial) ?? null;
     copy.setInsideView(false);
+    copy.painters = copy.collectPaint();
+    copy.paint(color);
     return copy;
   }
 
@@ -205,13 +223,13 @@ export class CarModel {
   /** Fiziksiz duruş (menü tanıtımı): tekerlekler modeldeki yerinde, direksiyon hafif kırık */
   park(position: Vector3, rotation: Quaternion) {
     this.update(position, rotation, {
-      connectionY: this.wheels.map((w) => w.center.y), steerAngle: 0.35, spin: [0, 0, 0, 0], grounded: 4, braking: false,
+      connectionY: this.wheels.map((w) => w.center.y), steerAngle: 0.35, spin: [0, 0, 0, 0], grounded: 4, braking: false, shake: 0, clock: 0,
     }, [0, 0, 0, 0]);
   }
 
   update(
     position: Vector3, rotation: Quaternion,
-    physics: Pick<CarPhysics, 'connectionY' | 'steerAngle' | 'spin' | 'grounded' | 'braking'>, suspension: number[],
+    physics: Pick<CarPhysics, 'connectionY' | 'steerAngle' | 'spin' | 'grounded' | 'braking' | 'shake' | 'clock'>, suspension: number[],
   ) {
     this.root.position.copy(position);
     this.root.quaternion.copy(rotation);
@@ -229,7 +247,8 @@ export class CarModel {
     this.shadow.rotation.z = Math.atan((ground[0] + ground[2] - ground[1] - ground[3]) / 2 / track);
     this.shadow.visible = physics.grounded >= 3;
 
-    this.steering?.pivot.quaternion.setFromAxisAngle(this.steering.axis, physics.steerAngle * this.cfg.steering.wheelRatio);
+    const shiver = physics.shake * 0.07 * Math.sin(physics.clock * 61);
+    this.steering?.pivot.quaternion.setFromAxisAngle(this.steering.axis, physics.steerAngle * this.cfg.steering.wheelRatio + shiver);
     if (this.brakeLamp) this.brakeLamp.emissiveIntensity = physics.braking ? 2.5 : 0.25;
   }
 }

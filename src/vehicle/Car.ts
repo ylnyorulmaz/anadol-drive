@@ -1,7 +1,9 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import type { CarModel } from './CarModel';
 import { CarPhysics } from './CarPhysics';
+
+const shakeP = new Vector3(), shakeQ = new Quaternion(), shakeE = new Euler();
 
 /** Fizik + görsel. Fizik 120 Hz sabit, çizim ekranın hızında; aradaki poz yumuşatılır. */
 export class Car {
@@ -47,7 +49,17 @@ export class Car {
     const { prev, curr } = this;
     this.position.lerpVectors(prev.p, curr.p, alpha);
     this.rotation.slerpQuaternions(prev.q, curr.q, alpha);
-    this.model.update(this.position, this.rotation, this.physics, curr.s.map((v, i) => prev.s[i] + (v - prev.s[i]) * alpha));
+    this.model.update(...this.shaken(), this.physics, curr.s.map((v, i) => prev.s[i] + (v - prev.s[i]) * alpha));
+  }
+
+  /** Yüksek hızda zangırdayan gövdenin pozu. Yalnızca görüntü; fizik ve kamera sakin pozu kullanır. */
+  private shaken(): [Vector3, Quaternion] {
+    const { shake, clock: t } = this.physics;
+    if (shake === 0) return [this.position, this.rotation];
+    shakeP.copy(this.position);
+    shakeP.y += shake * 0.012 * (Math.sin(t * 71) + 0.5 * Math.sin(t * 113));
+    shakeE.set(shake * 0.006 * Math.sin(t * 89), 0, shake * 0.012 * (Math.sin(t * 67) + 0.4 * Math.sin(t * 97)));
+    return [shakeP, shakeQ.setFromEuler(shakeE).premultiply(this.rotation)];
   }
 
   dispose() {

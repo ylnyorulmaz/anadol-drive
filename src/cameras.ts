@@ -51,6 +51,9 @@ export const LOOK = {
   showcaseHeight: 1.35,
   showcaseFov: 46,
 
+  /** En kuvvetli zangırdamada görüntünün oynadığı açı (rad) */
+  shakeAngle: MathUtils.degToRad(0.4),
+
   /** Zemin ve engel (bariyer/ağaç) koruması */
   groundClearance: 0.35,
   rayOriginY: 0.92,
@@ -76,6 +79,9 @@ function shortestDelta(from: number, to: number): number {
 export class CameraRig {
   mode = 0;
   showcase = false;
+  /** Zangırdama şiddeti (0..1): görüntü titrer */
+  shake = 0;
+  private shakeTime = 0;
 
   private yaw = 0;
   private speedZoom = 0;
@@ -208,6 +214,13 @@ export class CameraRig {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
+    if (this.shake > 0 && !this.showcase) {
+      // Yalnızca açı oynar: kamera yeri sabit kalsın ki rakip seslerinin Doppler'i bozulmasın
+      const t = (this.shakeTime += dt), k = this.shake * LOOK.shakeAngle;
+      cam.rotateX(k * (Math.sin(t * 59) + 0.5 * Math.sin(t * 97)));
+      cam.rotateY(k * 0.6 * Math.sin(t * 43));
+      cam.rotateZ(k * 0.9 * Math.sin(t * 73));
+    }
     this.snap = false;
   }
 
@@ -244,7 +257,9 @@ export class CameraRig {
       const dOrbit = shortestDelta(this.orbit, this.showcaseAngle);
       this.orbit = wrapAngle(this.orbit + (this.snap ? dOrbit : MathUtils.damp(0, dOrbit, LOOK.turnLambda, dt)));
 
-      const dist = this.mouseDist !== this.mounts.chase.distance ? this.mouseDist : LOOK.showcaseDistance;
+      // Dikey ekranda araba enine sığsın diye geri çekil
+      const fit = Math.max(1, Math.min(1.8, 1 / cam.aspect));
+      const dist = (this.mouseDist !== this.mounts.chase.distance ? this.mouseDist : LOOK.showcaseDistance) * fit;
       const pitch = this.mousePitch !== LOOK.mouseDefaultPitch
         ? this.mousePitch
         : Math.asin(MathUtils.clamp((LOOK.showcaseHeight - LOOK.heroTargetY) / dist, -0.9, 0.9));

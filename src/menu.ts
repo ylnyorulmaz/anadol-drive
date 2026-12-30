@@ -2,7 +2,7 @@ import { CAMERA_NAMES } from './cameras';
 import type { CarConfig } from './carsConfig';
 import { clock } from './hud';
 import type { Race } from './race/Race';
-import { LAP_CHOICES, type Settings } from './settings';
+import { LAP_CHOICES, PAINTS, type Settings } from './settings';
 
 export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'results';
 
@@ -15,6 +15,8 @@ export interface MenuHost {
   toggleSound: () => void;
   setGearbox: (mode: Settings['gearbox']) => void;
   setCamera: (index: number) => void;
+  /** Renk ayarları değişti: arabaları yeniden boya */
+  repaint: () => void;
   /** Ekran değişince ya da araç seçilince; null = menü kapandı */
   changed: (screen: Screen | null) => void;
 }
@@ -24,6 +26,7 @@ const RESULTS_GUARD = 900;
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const cycle = <T>(list: readonly T[], current: T, dir: number) => list[(list.indexOf(current) + dir + list.length) % list.length];
+const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const horsepower = (c: CarConfig) => Math.round(Math.max(...c.engine.torque.map(([rpm, nm]) => (rpm * nm) / 7127)));
 
 /** Ana menü, duraklatma, yeni yarış, ayarlar ve sonuç ekranı. Hepsi klavyeyle gezilir. */
@@ -31,10 +34,13 @@ export class Menu {
   private stack: Screen[] = [];
   private root = $('#screens');
   private cards: HTMLButtonElement[] = [];
+  /** İlki fabrika rengi, sonra PAINTS sırası */
+  private swatches: HTMLButtonElement[] = [];
+  private custom = $<HTMLInputElement>('#custom-color');
   private guardUntil = 0;
   private shownResult = '';
   /** Yeni yarış ekranına girerkenki seçimler; "Geri" bunlara döner */
-  private before: Pick<Settings, 'car' | 'laps' | 'rivals'> | null = null;
+  private before: Pick<Settings, 'car' | 'laps' | 'rivals' | 'colors'> | null = null;
 
   constructor(private host: MenuHost, private carList: CarConfig[]) {
     this.cards = carList.map((c, i) => {
@@ -49,6 +55,17 @@ export class Menu {
       $('#cards').append(b);
       return b;
     });
+
+    this.swatches = [['Orijinal', 0] as [string, number], ...PAINTS].map(([name, color], i) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', title: name });
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', name);
+      if (i) b.style.background = css(color);
+      b.addEventListener('click', () => this.pickColor(i ? color : null));
+      return b;
+    });
+    $('#colors').prepend(...this.swatches);
+    this.custom.addEventListener('input', () => this.pickColor(parseInt(this.custom.value.slice(1), 16)));
 
     const on = (id: string, fn: () => void) => $(`#${id}`).addEventListener('click', fn);
     on('m-resume', () => this.close());
@@ -75,8 +92,8 @@ export class Menu {
       this.guardUntil = performance.now() + RESULTS_GUARD;
     }
     if (screen === 'race') {
-      const { car, laps, rivals } = this.host.settings;
-      this.before = { car, laps, rivals };
+      const { car, laps, rivals, colors } = this.host.settings;
+      this.before = { car, laps, rivals, colors: { ...colors } };
     }
     this.stack.push(screen);
     this.show();
@@ -88,7 +105,10 @@ export class Menu {
   }
 
   private back() {
-    if (this.screen === 'race') Object.assign(this.host.settings, this.before);
+    if (this.screen === 'race') {
+      Object.assign(this.host.settings, this.before);
+      this.host.repaint();
+    }
     if (this.stack.length > 1) {
       this.stack.pop();
       this.show();
@@ -118,7 +138,18 @@ export class Menu {
       c.setAttribute('aria-checked', String(i === s.car));
       c.tabIndex = i === s.car ? 0 : -1;
     });
-    $('#blurb').textContent = this.carList[s.car].blurb;
+    const { id, blurb, model } = this.carList[s.car];
+    $('#blurb').textContent = blurb;
+    const color = s.colors[id] ?? null, chosen = color === null ? 0 : PAINTS.findIndex(([, c]) => c === color) + 1 || -1;
+    this.swatches[0].style.background = css(model.paint.factory);
+    this.swatches.forEach((b, i) => {
+      b.setAttribute('aria-checked', String(i === chosen));
+      b.tabIndex = i === Math.max(0, chosen) ? 0 : -1;
+    });
+    const mixed = this.custom.parentElement!;
+    mixed.classList.toggle('on', chosen < 0);
+    mixed.style.background = chosen < 0 ? css(color!) : '';
+    this.custom.value = css(color ?? model.paint.factory);
     const value = (id: string, text: string) => { $(`#${id} .value`).textContent = text; };
     value('o-rivals', s.rivals ? '5 rakip' : 'Yok, serbest sürüş');
     value('o-laps', String(s.laps));
@@ -135,6 +166,14 @@ export class Menu {
     this.host.changed(this.screen);
   }
 
+  private pickColor(color: number | null) {
+    const { colors, car } = this.host.settings, { id } = this.carList[car];
+    if (color === null) delete colors[id];
+    else colors[id] = color;
+    this.host.repaint();
+    this.refresh();
+  }
+
   private change(id: string, dir: 1 | -1) {
     const { host } = this, s = host.settings;
     if (id === 'o-laps') s.laps = cycle(LAP_CHOICES, s.laps, dir);
@@ -145,7 +184,7 @@ export class Menu {
     this.refresh();
   }
 
-  /** Yukarı / aşağı tuşlarının gezdiği duraklar; araç kartları tek duraktır */
+  /** Yukarı / aşağı tuşlarının gezdiği duraklar; araç kartları ve renkler birer duraktır */
   private stops(): HTMLElement[] {
     const section = this.root.querySelector<HTMLElement>(`[data-screen="${this.screen}"]`);
     return [...(section?.querySelectorAll('button') ?? [])].filter((b) => !b.hidden && b.tabIndex >= 0);
@@ -176,12 +215,16 @@ export class Menu {
         const next = (this.host.settings.car + horizontal + this.cards.length) % this.cards.length;
         this.pickCar(next);
         this.cards[next].focus();
+      } else if (this.swatches.includes(focused)) {
+        const next = cycle(this.swatches, focused, horizontal);
+        next.click();
+        next.focus();
       } else if (focused?.classList.contains('option')) this.change(focused.id, horizontal as 1 | -1);
     } else if (activate) {
       if (!this.stops().includes(focused)) { // fareyle boşluğa tıklanıp odak kaybolduysa
         e.preventDefault();
         this.stops()[0]?.focus();
-      } else if (e.code !== 'Space' && this.cards.includes(focused)) {
+      } else if (e.code !== 'Space' && (this.cards.includes(focused) || this.swatches.includes(focused))) {
         e.preventDefault();
         this.host.start();
       }

@@ -39,6 +39,7 @@ function createPinkNoiseBuffer(ctx: AudioContext, seconds = 2.5): AudioBuffer {
  * - Yol uğultusu
  * - Rüzgâr (hızın karesiyle artar)
  * - Çimde hışırtı (grassRatio)
+ * - Zangırdama (shake: titreyen sac ve torpido)
  * - Çarpışma (ani hız değişiminden metalik darbe)
  * - Geri sayım bipleri (3 kısa + 1 uzun start)
  */
@@ -67,6 +68,9 @@ export class Effects {
   // Çim hışırtısı
   private readonly grassBp: BiquadFilterNode;
   private readonly grassGain: GainNode;
+
+  // Zangırdama
+  private readonly rattleGain: GainNode;
 
   // Çarpışma takibi
   private prevCar: Car | null = null;
@@ -193,6 +197,32 @@ export class Effects {
     this.grassBp.connect(grassFlutter);
     grassFlutter.connect(this.grassGain);
     this.grassGain.connect(destination);
+
+    // --- 5) Zangırdama: iki rezonans (gövde sacı, torpido) saniyede ~19 kez açılıp kapanır ---
+    const rattleNoise = loopNoise(this.pinkBuf, 0.65);
+    const rattlePulse = track(ctx.createGain());
+    rattlePulse.gain.value = 0.5;
+    const pulse = track(ctx.createOscillator());
+    pulse.type = 'triangle';
+    pulse.frequency.value = 19;
+    const pulseDepth = track(ctx.createGain());
+    pulseDepth.gain.value = 0.5;
+    pulse.connect(pulseDepth);
+    pulseDepth.connect(rattlePulse.gain);
+    pulse.start();
+    this.lfos.push(pulse);
+    for (const [freq, q] of [[230, 3], [1450, 5]]) {
+      const bp = track(ctx.createBiquadFilter());
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = q;
+      rattleNoise.connect(bp);
+      bp.connect(rattlePulse);
+    }
+    this.rattleGain = track(ctx.createGain());
+    this.rattleGain.gain.value = 0;
+    rattlePulse.connect(this.rattleGain);
+    this.rattleGain.connect(destination);
   }
 
   update(dt: number, car: Car, race: Race | null, cameraMode: number) {
@@ -246,6 +276,9 @@ export class Effects {
       : 0;
     this.grassBp.frequency.setTargetAtTime(680 + clamp(speedMag / 25, 0, 1) * 650, now, 0.045);
     this.grassGain.gain.setTargetAtTime(grassLevel, now, 0.045);
+
+    // --- Zangırdama: içeride daha gürültülü ---
+    this.rattleGain.gain.setTargetAtTime(phys.shake * (cameraMode === 2 ? 0.5 : 0.34), now, 0.08);
 
     // --- Çarpışma algılama (ani hız değişimi) ---
     this.updateCollision(dt, car, race);

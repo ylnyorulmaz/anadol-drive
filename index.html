@@ -30,6 +30,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V9a5 5 0 0 1 10 0v7M14.5 13l3.5 3.5 3.5-3.5" /></svg>
         <div><b>Ters yön</b><span>Arabayı çevir</span></div>
       </div>
+      <div id="flipped" role="status" hidden>Devrildin<span class="keyboard"> · <kbd>R</kbd> yola dön</span></div>
 
       <div id="corner">
         <div id="help">
@@ -80,11 +81,16 @@
         <h1 id="race-title">Yeni yarış</h1>
         <div id="cards" role="radiogroup" aria-label="Araba"></div>
         <p id="blurb"></p>
+        <div id="colors" role="radiogroup" aria-label="Renk">
+          <label title="Başka renk"><input id="custom-color" type="color" aria-label="Başka renk" /></label>
+        </div>
         <button id="o-rivals" class="option" type="button"><span>Rakipler</span><span class="value"></span></button>
         <button id="o-laps" class="option" type="button"><span>Tur</span><span class="value"></span></button>
-        <button id="m-start" class="primary" type="button">Başla</button>
-        <button class="back" type="button">Geri</button>
-        <p class="hint"><kbd>←</kbd> <kbd>→</kbd> araba seç <kbd>Enter</kbd> başla <kbd>Esc</kbd> geri</p>
+        <div class="pair">
+          <button id="m-start" class="primary" type="button">Başla</button>
+          <button class="back" type="button">Geri</button>
+        </div>
+        <p class="hint"><kbd>←</kbd> <kbd>→</kbd> araba ve renk seç <kbd>Enter</kbd> başla <kbd>Esc</kbd> geri</p>
       </section>
 
       <section data-screen="settings" class="panel" aria-labelledby="settings-title" hidden>
