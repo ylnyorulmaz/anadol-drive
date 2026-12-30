@@ -9,6 +9,9 @@ export const clock = (t: number) => {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 };
 
+/** Ekrandaki sıra, yeni yer bu kadar sürünce değişir (s) */
+const PLACE_HOLD = 0.4;
+
 /** Aynı metni tekrar yazıp tarayıcıyı yormaz */
 const text = (el: HTMLElement, value: string) => {
   if (el.textContent !== value) el.textContent = value;
@@ -31,6 +34,9 @@ export class Hud {
   private redline = document.querySelector('#gauge .red') as SVGPathElement;
   private countEl = $('#count');
   private carButtons: HTMLButtonElement[] = [];
+  private place = 0;
+  /** Gösterilen yer en son bu anda doğruydu (yarış saati, s) */
+  private placeSince = 0;
 
   constructor(actions: HudActions, cars: string[]) {
     const on = (el: HTMLElement, fn: () => void) =>
@@ -103,18 +109,24 @@ export class Hud {
     if (Math.abs(car.speed) > 14) $('#help').classList.add('hide');
   }
 
-  updateRace(race: Race | null) {
+  /** `record`: bu arabanın en iyi turu (s), bu yarış dahil */
+  updateRace(race: Race | null, record = Infinity) {
     const waiting = race?.state === 'countdown', justStarted = race?.state === 'running' && race.time < 1;
     text(this.countEl, waiting ? String(Math.ceil(-race.time)) : justStarted ? 'Bas gaza!' : '');
     $('#wrong').hidden = !race?.wrongWay;
     if (!race) return;
 
     const order = race.standings(), me = race.player;
-    text($('#place'), String(order.indexOf(me) + 1));
+    // Yan yana giderken sıra saniyede birkaç kez değişir: yeni yer biraz sürerse yaz
+    const place = order.indexOf(me) + 1;
+    if (place === this.place || waiting) this.placeSince = race.time;
+    if (waiting || race.time - this.placeSince > PLACE_HOLD) this.place = place;
+    text($('#place'), String(this.place));
     text($('#field'), `/ ${order.length}`);
-    text($('#lap'), `${Math.min(race.laps, Math.max(1, race.lapOf(me)))} / ${race.laps}`);
+    text($('#lap'), `${Math.min(race.laps, me.laps + 1)} / ${race.laps}`);
     text($('#time'), clock(Math.max(0, (me.finish ?? race.time) - (me.finish === null ? me.lapStart : 0))));
-    text($('#best'), clock(me.bestLap));
+    text($('#best'), clock(record));
+    $('#best').classList.toggle('fresh', Number.isFinite(record) && me.bestLap <= record);
   }
 }
 

@@ -76,11 +76,11 @@ Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnı
 | `index.html` | Bütün arayüzün HTML'i: gösterge, menü ekranları, dokunmatik tuşlar. `hud.ts` ve `menu.ts` öğeleri id ile bulur |
 | `src/main.ts` | Açılış, kare döngüsü, araba değiştirme, yarış başlatma, çözünürlük ayarı |
 | `src/carsConfig.ts` | Altı arabanın bütün ayarları ve `CarConfig` tipi. Sıra, 1-6 tuşlarının sırasıdır |
-| `src/settings.ts` | Tarayıcıda saklanan tercihler, hazır renkler, tur seçenekleri |
+| `src/settings.ts` | Tarayıcıda saklanan tercihler ve rekorlar, hazır renkler, tur seçenekleri |
 | `src/input.ts`, `src/touch.ts` | Klavye ve fare; telefon tuşları |
 | `src/menu.ts`, `src/hud.ts`, `src/style.css` | Menü ekranları, sürüş göstergesi, görünüm |
 | `src/cameras.ts` | Takip, Kaput, Kokpit, vitrin; engel koruması. Ayarlar `LOOK` içinde |
-| `src/race/Race.ts` | Grid, geri sayım, tur ve sıralama, rakip listesi (`RACE`), takılanı kurtarma |
+| `src/race/Race.ts` | Grid, geri sayım, tur ve sıralama, rakip listesi (`RACE`), zorluk (`DIFFICULTIES`), takılanı kurtarma |
 | `src/race/AiDriver.ts` | Rakip sürücü: viraj hızı, çizgi, sollama |
 | `src/race/wrongWay.ts` | Ters yön uyarısı |
 | `src/vehicle/CarPhysics.ts` | Rapier araç denetleyicisi, lastik, süspansiyon, zangırdama, takla (`updateSwing`, `updateTrip`) |
@@ -93,6 +93,7 @@ Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnı
 | `src/vehicle/paintedGlass.ts`, `simplify.ts`, `contactShadow.ts` | Dokuya boyalı camı açar; rakip geometrisini hafifletir; araba altı gölgesi |
 | `src/world/track.ts` | Pistin kontrol noktaları ve geometrisi; çizim ve fizik aynı veriyi kullanır |
 | `src/world/World.ts`, `colliders.ts` | Zemin, korkuluk, rampa, kasis, tak, ağaç, dağ ve çarpışmaları |
+| `src/world/signs.ts` | Viraj okları ve fren tabelaları; yerleri `barrierRuns()` sonucundan çıkar, tek mesh, çarpışması yok |
 | `src/world/sky.ts`, `textures.ts` | Gökyüzü, güneş, gölge; kodla çizilen dokular ve `rng()` |
 | `src/world/TyreEffects.ts` | Duman, toz, lastik izi |
 | `src/world/nature/` | `Nature.ts` hepsini bağlar; `flora.ts` bitki ve taş, `insects.ts` böcek, `cowModel.ts` ineğin şekli, `Herds.ts` sürülerin yeri ve davranışı |
@@ -104,10 +105,11 @@ Menü açıkken bu zincir çalışmaz: yarış da duman da öylece donar, yalnı
 
 ### Tarayıcıda saklananlar
 
-- `anadol-drive.settings`: araba (listedeki **sırası**), tur, rakip, vites, kamera; renk ve sticker (araba **kimliğine** göre).
+- `anadol-drive.settings`: araba (listedeki **sırası**), tur, rakip, zorluk, vites, kamera; renk ve sticker (araba **kimliğine** göre).
 - `anadol-drive.sound`: ses açık mı.
+- `anadol-drive.records`: araba **kimliği** başına yarıştaki en iyi tur (s). Tur biter bitmez yazılır. Serbest sürüşte tur tutulmaz.
 
-Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını sıfırlar. `carsConfig` listesinin ortasına araba eklemek kayıtlı araba seçimini kaydırır; yeni arabayı sona ekle.
+Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu sıfırlar. `carsConfig` listesinin ortasına araba eklemek kayıtlı araba seçimini kaydırır; yeni arabayı sona ekle.
 
 ## Sık yapılan işler
 
@@ -140,11 +142,18 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını sıfırlar. `
 
 ### Zorluk ve rakipler
 
-`src/race/Race.ts` içindeki `RACE`: ustalık `skill`, yarışı toplu tutan `catchUp`. 0.95 üstü ustalık hata yaptırır. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile 6 arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez.
+`src/race/Race.ts` içinde iki tablo var. `RACE.rivals` her rakibin tam ustalığını (`skill`) tutar; 0.95 üstü hata yaptırır. `DIFFICULTIES` bunu üç seviyeye uyarlar:
+
+- `skill`: en iyi rakibin ustalık çarpanı. `spread`: rakiplerin ona uzaklığının çarpanı; büyüdükçe sondakiler yavaşlar.
+- `wait`: oyuncunun önündeki rakibin, fark 150 m'ye açılınca virajda kestiği pay. `chase`: arkadakinin eklediği pay.
+- **Zor, zorluk seçeneği gelmeden önceki oyunun aynısıdır** (`skill` ve `spread` 1, ikisi de 0.06). Onu ölçü olarak sabit tut, kolaylığı öbür ikisinde ayarla.
+- Yalnız ustalığı düşürmek işe yaramaz: öndeki beklemezse yarış ilk turda kopar. Yalnız bekletmek de yaramaz: beşi oyuncunun hemen önünde toplanır, yer hep sonunculuk olur.
+
+Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. En iyi tura girmesi için pistin 8 bölümü (`SECTORS`) sırayla ve yoldan geçilmiş olmalı. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile 6 arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez.
 
 ### Pisti değiştirmek
 
-`CONTROL_POINTS` değişince korkuluk, bordür ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
+`CONTROL_POINTS` değişince korkuluk, bordür, viraj tabelaları ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
 
 ### Ses
 
@@ -165,10 +174,9 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını sıfırlar. `
 
 ## Bilinen eksikler
 
-- En iyi tur kaydedilmiyor, sayfa yenilenince gider.
-- Bitiş çizgisini geri geri geçip yeniden geçmek sahte bir en iyi tur yazdırır.
-- Çimden kestirme gitmek ilerleme sayılır.
-- Zorluk seçeneği, oyun kolu desteği ve ikinci pist yok.
+- Çimden kestirme gitmek yarışta ilerleme sayılır; pistin ortasındaki çayırda dönmek bile tur saydırır. Rekora yazılmaz.
+- Tabelaların çarpışması yok, yoldan çıkan araba içinden geçer.
+- Oyun kolu desteği ve ikinci pist yok.
 - Altı modelin hepsi menüden önce iner; yükleme ekranı ilerleme göstermez.
 - Depoda kod için bir `LICENSE` dosyası yok.
 

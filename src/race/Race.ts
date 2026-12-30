@@ -16,9 +16,28 @@ export const RACE = {
     { name: 'Nuri', skill: 0.8, color: 0x8f989d },
     { name: 'Cemal', skill: 0.76, color: 0x1c6468 },
   ],
-  /** Fark açılınca rakipler en fazla bu oranda yavaşlar / hızlanır. 0 = kapalı */
-  catchUp: 0.06,
 };
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+/**
+ * Zorluk. `skill`: rakip ustalığının çarpanı. `wait` / `chase`: oyuncunun önündeki / arkasındaki rakip,
+ * fark açıldıkça virajda en fazla bu oranda yavaşlar / hızlanır. Ustalığı tek başına düşürmek yetmez:
+ * öne kaçan rakip beklemezse yarış ilk turda kopar. Ustalık × (1 + chase) 0.95'i geçerse rakip hata yapar.
+ */
+export const DIFFICULTIES: Record<Difficulty, { name: string; skill: number; spread: number; wait: number; chase: number }> = {
+  easy: { name: 'Kolay', skill: 0.6, spread: 1.2, wait: 0.5, chase: 0 },
+  normal: { name: 'Normal', skill: 0.72, spread: 1.8, wait: 0.4, chase: 0.04 },
+  hard: { name: 'Zor', skill: 1, spread: 1, wait: 0.06, chase: 0.06 },
+};
+
+/** Farkın tam etkiye ulaştığı uzaklık (m) */
+const CATCH_UP_RANGE = 150;
+
+/** Tur, bu kadar eşit bölümün hepsinden sırayla ve yoldan geçilince geçerlidir */
+const SECTORS = 8;
+/** Orta çizgiden bundan uzakta geçilen bölüm sayılmaz (m) */
+const SECTOR_REACH = 20;
 
 export interface Racer {
   name: string;
@@ -27,6 +46,10 @@ export interface Racer {
   at: TrackState;
   /** Start çizgisinden beri yol (m); gridde negatif */
   progress: number;
+  /** Bitirilen tur. Çizgiden geri çıkıp yeniden geçmek artırmaz */
+  laps: number;
+  /** Bu turda sırayla geçilen bölüm sayısı */
+  sectors: number;
   lapStart: number;
   bestLap: number;
   finish: number | null;
@@ -45,7 +68,7 @@ export class Race {
 
   constructor(
     private track: Track, lineDistance: number, private ramps: { s: number; offset: number }[],
-    player: Car, rivals: Car[], readonly laps = RACE.laps,
+    player: Car, rivals: Car[], readonly laps = RACE.laps, readonly difficulty: Difficulty = 'hard',
   ) {
     const cars = [...rivals, player]; // oyuncu gridin sonunda başlar
     this.racers = cars.map((car, i) => {
@@ -57,9 +80,11 @@ export class Race {
       return {
         name: isPlayer ? 'Sen' : rival.name,
         car,
-        ai: isPlayer ? null : new AiDriver(track, ramps, rival.skill, (i % 3) * 0.7 - 0.7, offset),
+        ai: isPlayer ? null : new AiDriver(track, ramps, rivalSkill(rival.skill, difficulty), (i % 3) * 0.7 - 0.7, offset),
         at: { index: track.indexAt(s), offset, dist: Math.abs(offset) },
         progress: s - lineDistance,
+        laps: 0,
+        sectors: 0,
         lapStart: 0,
         bestLap: Infinity,
         finish: null,
@@ -72,7 +97,7 @@ export class Race {
   step(playerInput: DriveInput) {
     this.time += PHYSICS_DT;
     if (this.state === 'countdown' && this.time >= 0) this.state = 'running';
-    const waiting = this.state === 'countdown';
+    const waiting = this.state === 'countdown', { wait, chase } = DIFFICULTIES[this.difficulty];
 
     for (const r of this.racers) {
       if (waiting) {
@@ -84,8 +109,8 @@ export class Race {
         r.car.physics.step(playerInput);
         continue;
       }
-      const lead = clamp((r.progress - this.player.progress) / 150, -1, 1);
-      const pace = 1 - lead * RACE.catchUp;
+      const lead = clamp((r.progress - this.player.progress) / CATCH_UP_RANGE, -1, 1);
+      const pace = 1 - lead * (lead > 0 ? wait : chase);
       const others = this.racers.filter((o) => o !== r).map((o) => ({ car: o.car.physics, at: o.at }));
       r.car.physics.step(driver.drive(r.car.physics, r.at, others, pace, PHYSICS_DT));
       if (driver.needsRescue(r.car.physics, r.at, PHYSICS_DT) || r.car.y < -40) {
@@ -104,13 +129,16 @@ export class Race {
       let d = at.index - r.at.index;
       if (d > n / 2) d -= n;
       if (d < -n / 2) d += n;
-      const before = this.lapOf(r);
       r.progress += d * metres;
       r.at = at;
-      if (this.lapOf(r) > before && before > 0 && r.finish === null) {
-        r.bestLap = Math.min(r.bestLap, this.time - r.lapStart);
+      const along = (((r.progress % this.track.length) + this.track.length) % this.track.length) / this.track.length;
+      if (at.dist < SECTOR_REACH && Math.floor(along * SECTORS) === r.sectors) r.sectors++;
+      if (this.lapOf(r) > r.laps + 1 && r.finish === null) {
+        r.laps++;
+        if (r.sectors === SECTORS) r.bestLap = Math.min(r.bestLap, this.time - r.lapStart);
+        r.sectors = 0;
         r.lapStart = this.time;
-        if (before === this.laps) {
+        if (r.laps === this.laps) {
           r.finish = this.time;
           if (r === this.player) {
             this.state = 'finished';
@@ -156,6 +184,12 @@ export class Race {
       return Math.hypot(t.x - p.x, t.z - p.z) > 7;
     });
   }
+}
+
+/** Kolaylaştıkça hem en iyi rakip yavaşlar hem aralarındaki ustalık farkı açılır: sondakiler geçilebilir olsun */
+function rivalSkill(base: number, difficulty: Difficulty) {
+  const best = RACE.rivals[0].skill, { skill, spread } = DIFFICULTIES[difficulty];
+  return best * skill - (best - base) * spread;
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));

@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addTrimesh } from './colliders';
+import { buildSigns } from './signs';
 import { ROAD_HALF, Track, groundColor, type MeshData, type Sample } from './track';
 import { asphaltTexture, bannerTexture, checkerTexture, grassTexture, rng, stripeTexture } from './textures';
 
@@ -33,6 +34,7 @@ export class World {
     this.buildTrees();
     this.buildTufts();
     this.buildMountains();
+    this.group.add(buildSigns(this.track));
   }
 
   private buildGround() {

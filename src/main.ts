@@ -8,7 +8,7 @@ import { Hud, showError } from './hud';
 import { Input, type LookInput } from './input';
 import { Menu } from './menu';
 import { Race, RACE } from './race/Race';
-import { loadSettings, PLAIN, saveSettings } from './settings';
+import { loadRecords, loadSettings, PLAIN, saveRecords, saveSettings } from './settings';
 import { TouchPad } from './touch';
 import { Car } from './vehicle/Car';
 import { CarModel } from './vehicle/CarModel';
@@ -52,6 +52,8 @@ async function start() {
     void import('./audio/SoundPanel').then(({ SoundPanel }) => new SoundPanel((active) => audio.setPanelSolo(active)));
   }
   const settings = loadSettings(models.length, CAMERA_NAMES.length);
+  const records = loadRecords();
+  let previousRecord: number | undefined; // yarış başlarkenki rekor
   const repaint = () => models.forEach((m) => m.paint(settings.colors[m.cfg.id] ?? null, settings.stickers[m.cfg.id] ?? PLAIN));
   repaint();
   let car = new Car(physics, models[settings.car], world.offroad, world.kerbs);
@@ -84,7 +86,8 @@ async function start() {
       m.root.visible = true;
       return new Car(physics, m, world.offroad, world.kerbs);
     });
-    race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps);
+    race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps, settings.difficulty);
+    previousRecord = records[car.model.cfg.id];
     rig.jump();
     refreshView();
   };
@@ -185,7 +188,7 @@ async function start() {
     }
   };
   const menu = new Menu({
-    settings, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera, repaint,
+    settings, records, active: isActive, sound: () => audio.enabled, start: startDriving, toggleSound, setGearbox, setCamera, repaint,
     tick: (chosen) => audio.tick(chosen),
     changed: (screen) => {
       input.release();
@@ -301,13 +304,20 @@ async function start() {
     nature.update(Math.min(dt, 0.1), camera, car, rivals);
     audio.update(dt, { car, rivals, race, camera, cameraMode: rig.showcase ? 0 : rig.mode });
     hud.update(car.physics);
-    hud.updateRace(race);
+    if (race) {
+      const { id } = car.model.cfg, { bestLap } = race.player;
+      if (bestLap < (records[id] ?? Infinity)) { // hemen yaz: yarış yarıda bırakılsa da kalsın
+        records[id] = bestLap;
+        saveRecords(records);
+      }
+    }
+    hud.updateRace(race, records[car.model.cfg.id]);
     // Devrilip duran oyuncuya yola dönüşü hatırlat
     flippedFor = car.physics.upright < 0.4 && Math.abs(car.physics.speed) < 4 ? flippedFor + dt : 0;
     flipped.hidden = flippedFor < 0.8 || race?.state === 'finished';
     if (race?.state === 'finished') {
       if (menu.screen === null) menu.open('results');
-      menu.updateResults(race);
+      menu.updateResults(race, previousRecord);
     }
     renderer.render(scene, camera);
   };
