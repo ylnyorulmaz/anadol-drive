@@ -24,6 +24,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 | Telefon | `src/touch.ts` | `src/style.css` içinde `.touch` |
 | Pist, çevre | `src/world/track.ts`, `src/world/World.ts` | `src/world/nature/` |
 | Ses | `src/audio/engineProfiles.ts`, `src/audio/Effects.ts` başı | `src/audio/engine-worklet.js` |
+| Hata, günlük | AGENTS.md "Günlük ve hatalar", `src/log.ts` | `src/safe.ts`, `src/main.ts` içinde `guardedFrame` |
 | Kare hızı | `src/main.ts` içinde `frame` ve `adaptResolution` | `DESKTOP` / `MOBILE` sınırları |
 
 ## Bitti demeden önce
@@ -45,7 +46,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 5. Modele, dokuya ya da yazıya dokunduysan gerçek marka adı kalmadığını kontrol et.
 6. `git diff`: istenmeyen dosya, unutulmuş `console.log`, `dist/` yok.
 
-**Tarayıcı WebGL 2 vermiyorsa** oyun "Başlatılamadı" yazar. Bulut ve başsız ortamlarda sık olur ve kodda hata olduğunu göstermez. O zaman tip denetimi ve kod okumasıyla yetin, neyi ekranda göremediğini açıkça yaz. Görmediğin bir şey için "çalışıyor" deme; telefon, kare hızı ve sesin nasıl duyulduğu ancak gerçek cihazda anlaşılır.
+**Tarayıcı WebGL 2 vermiyorsa** oyun 3B görüntüyü açamadığını söyleyen hata ekranını gösterir. Bulut ve başsız ortamlarda sık olur ve kodda hata olduğunu göstermez. O zaman tip denetimi ve kod okumasıyla yetin, neyi ekranda göremediğini açıkça yaz. Görmediğin bir şey için "çalışıyor" deme; telefon, kare hızı ve sesin nasıl duyulduğu ancak gerçek cihazda anlaşılır.
 
 ## Sormadan yapma
 
