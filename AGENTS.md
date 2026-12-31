@@ -29,7 +29,7 @@ Test, lint ve CI yok. Tek otomatik denetim `npm run build`; her değişiklikten 
 1. **`npm run deploy` yalnız depo sahibi açıkça isterse.** Canlı siteyi (https://ylnyorulmaz.com/anadol-drive/) anında değiştirir: çalışma klasöründe ne varsa derler, commit edilmemiş olanlar dahil, ve `gh-pages` dalını zorla (`push -f`) ezer. Güncel ve temiz `main` üzerinden çalıştır.
 2. **`main`'e merge yayın değildir.** Merge edilen iş, `deploy` çalışana kadar canlıda görünmez. "Merge edildi" ile "yayında" sözlerini karıştırma.
 3. **Oyuncunun gördüğü hiçbir yerde gerçek araba markası ya da modeli yok.** Menü, plaka, arma, doku, dosya adı, araba kimliği, ekrandaki atıflar ve konsol çıktısı dahil. Gerçek adlar yalnız README'deki model atıflarında ve veri kaynağını gösteren kod yorumlarında durur. Depo adındaki, sayfa adresindeki ve `localStorage` anahtarlarındaki `anadol-drive` olduğu gibi kalıyor, sormadan değiştirme.
-4. **Model atıfları silinmez.** Altı model CC-BY 4.0: README'de özgün başlık, yazar, lisans, bağlantı ve ne değiştirildiği, `carsConfig.ts` içinde de `credit` bulunur. Modeli değiştirirsen README'deki "Değiştirildi" satırını güncelle. Bozkır 66 ve Bozkır 71 modellerinin lisansı bilinmiyor; bilinen bir lisansları varmış gibi yazma.
+4. **Model atıfları silinmez.** Altı model CC-BY 4.0: README'de özgün başlık, yazar, lisans, bağlantı ve ne değiştirildiği, `carsConfig.ts` içinde de `credit` bulunur. Modeli değiştirirsen README'deki "Değiştirildi" satırını güncelle. Bozkır 66 modelinin lisansı bilinmiyor. Bozkır 71 görselden üretildi, üretildiği sitenin koşulları kayıtlı değil. İkisine de bilinen bir lisansı varmış gibi yazma.
 5. **`gh-pages` dalını elle düzenleme.** İçeriği derleme çıktısıdır.
 
 ## Oyunun hissi

@@ -145,7 +145,7 @@ Dosyaların tamamı, kodun kuralları ve yeni araba ekleme adımları [AGENTS.md
   Değiştirildi: dosyadaki ikinci araba, motor, yarış numaraları, armalar ve plaka yazısı kaldırıldı, tek renge boyandı, direksiyon ve stoplar ayrıldı, üçgen sayısı ve dokular azaltıldı.
 - Yükçü 67: Škoda 1202 pick-up 1967 by grupogreen, CC-BY 4.0: https://sketchfab.com/3d-models/skoda1202pick-up1967-a7b9bd066b544e2885eda958fe8be4bd
   Değiştirildi: tek parça, dokusuz model yaklaşık 934 bin üçgenden 49 bin üçgene indirildi; tekerlekler, camlar, stop lambaları, sinyaller, tamponlar, ızgara, branda ve alt gövde ayrıldı; boya, cam ve stop malzemeleri eklendi; kabin içi (arka duvar, torpido, bank, direksiyon simidi) eklendi.
-- Bozkır 71: Anadol P2 kamyoneti modeli; dosyada başlık, yazar ya da lisans bilgisi yoktu, kaynağı belirtilmedi.
+- Bozkır 71: Anadol P2 kamyoneti modeli; oyunun sahibi, görselden 3B model üreten bir sitede kendisi üretti. Sitenin adı ve kullanım koşulları burada kayıtlı değil.
   Değiştirildi: tekerlekler ayrıldı, gövde boyası dokuda maskeye çevrildi, camlar dokuya gömüldü, kabin içi ve stop lambaları eklendi.
 - Bozkır 66: Anadol A1 (1966) modeli, zip içinde lisans bilgisi yoktu.
   Değiştirildi: arma ve bagaj yazısı kaldırıldı, plakalara oyundaki ad yazıldı.
