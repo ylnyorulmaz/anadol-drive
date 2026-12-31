@@ -31,7 +31,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | 5 | Bavyera 16V | 197 bg, 1260 kg | Arkadan itiş | 5 | ~235 km/h | 185 km/h |
 | 6 | Napoli Sprint | 104 bg, 1010 kg | Arkadan itiş | 5 | ~180 km/h | 135 km/h |
 | 7 | Yükçü 67 | 47 bg, 1100 kg | Arkadan itiş | 4 | ~105 km/h | 85 km/h |
-| 8 | Bozkır 71 | 64 bg, 1050 kg | Arkadan itiş | 4 | ~140 km/h | 115 km/h |
+| 8 | Bozkır 71 | 53 bg, 1050 kg | Arkadan itiş | 4 | ~130 km/h | 106 km/h |
 
 ## Kontroller
 

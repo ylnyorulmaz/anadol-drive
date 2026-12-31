@@ -375,9 +375,10 @@ const haciaga131: CarConfig = {
 /**
  * Yüksek devirli, güçlü, arkadan itişli. Gerçek veriler (model E30 M3 kasası):
  * 2302 cc, 4 silindir 16 supap, 200 PS @ 6750, 240 Nm @ 4750, 1200 kg, 0-100 6,7 sn, 235 km/h;
+ * devir kesici 7250-7300 (evo.co.uk, jalopnik.com);
  * 5 ileri 3.72 / 2.40 / 1.77 / 1.26 / 1, geri 4.23, ayna-mahruti 3.25; CdA 0,62 m²; 205/55 VR 15; 4345 x 1680 x 1370 mm,
  * dingil 2562, iz 1412 / 1433 mm (BMW teknik veri föyü, e30mpower.com, 7-forum.com); ön aks yükü %52 (carfolio.com).
- * Tahmin: tork eğrisinin biçimi, devir kesici, lastik, yay, zangırdama ve takla eşikleri. Kütleye sürücü eklendi.
+ * Tahmin: tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri. Kütleye sürücü eklendi.
  */
 const bavyera16v: CarConfig = {
   id: 'bavyera-16v',
@@ -431,8 +432,8 @@ const bavyera16v: CarConfig = {
  * Hafif, dengeli, yatarak ama uysal dönen coupé; çift karbüratörlü motoru devir sever. Gerçek veriler (model Giulia Sprint GT, 1965):
  * 1570 cc çift eksantrik, 106 PS @ 6000, 139 Nm @ 3000, 950 kg, 180 km/h (müzede; Quattroruote ölçümü 181,9), 0-96 km/h 11,2 sn;
  * 5 ileri 3.30 / 1.99 / 1.35 / 1 / 0.79, geri 3.01, ayna-mahruti 4.555; dingil 2350 mm; dört teker disk, 155-15 lastik
- * (museoalfaromeo.com, FIA formu 5126, aroc-uk.com). Modelin tekeri gerçeğinden büyük (32 cm); toplam oran tutsun diye
- * ayna-mahruti 4.9 yazıldı. Tahmin: ağırlık dağılımı, tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri.
+ * (museoalfaromeo.com, FIA formu 5126, aroc-uk.com). Modelin tekeri gerçeğinden büyük (32 cm; 155-15 yuvarlanırken ~30,8); toplam
+ * oran tutsun diye ayna-mahruti 4.75 yazıldı. Tahmin: ağırlık dağılımı, tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri.
  * Hava direnci son hıza göre ayarlandı.
  */
 const napoliSprint: CarConfig = {
@@ -470,7 +471,7 @@ const napoliSprint: CarConfig = {
     torque: [[800, 84], [1500, 112], [2200, 131], [3000, 139], [4000, 138], [5000, 133], [6000, 124], [6500, 111], [7000, 90]],
     idle: 850, launch: 2700, limit: 6600, friction: 28,
   },
-  gearbox: { ratios: [3.3, 1.99, 1.35, 1, 0.79], reverse: 3.01, final: 4.9, efficiency: 0.9, shiftTime: 0.32, maxReverseSpeed: 9 },
+  gearbox: { ratios: [3.3, 1.99, 1.35, 1, 0.79], reverse: 3.01, final: 4.75, efficiency: 0.9, shiftTime: 0.32, maxReverseSpeed: 9 },
   brakes: { force: 8700, biasFront: 0.62, handbrake: 5600 },
   resistance: { drag: 0.44, rolling: 145, grass: 950 },
   steering: { maxAngle: 0.6, turnRate: 4.3, returnRate: 6.4, parkingRate: 0.35, counterSteer: 0.8, maxDriftAngle: 0.5, wheelRatio: 7 },
@@ -486,10 +487,14 @@ const napoliSprint: CarConfig = {
 
 /**
  * Yük kamyoneti: ağır, yavaş, yumuşak yaylı; boş kasayla arkadan itiş. Gerçek veriler (1964 modeli, auta5p.eu):
- * 1221 cc OHV, 47 PS @ 4500, 87 Nm @ 3000, 4 ileri, ayna-mahruti 5.25, 1015 kg, 105 km/h;
- * 4485 x 1700 x 1780 mm, dingil 2685, iz 1250 / 1320 mm. Tahmin: tork eğrisinin biçimi, ağırlık dağılımı,
- * lastik, yay, zangırdama ve takla eşikleri. Modelin dingil mesafesi 2,82 m (gerçeği 2,685).
- * Hava direnci, son hız 105 km/h olsun diye ayarlandı. Kütleye sürücü ve yakıt eklendi.
+ * 1221 cc OHV, 47 PS @ 4500, 1015 kg; 4485 x 1700 x 1780 mm, dingil 2685, iz 1250 / 1320 mm. Fabrika tablosu
+ * (skoda1202.predseda.com): 85 Nm (8,7 kpm) @ 3000; 4 ileri 4.27 / 2.46 / 1.59 / 1, geri 5.61, ayna-mahruti 5.25,
+ * 6.00-16 lastik, 100 km/h, arkada salınımlı yarım aks. Yol denemesi (auta5p.eu): boşken gerçekte ~110 km/h, dört
+ * tekerde zayıf kampana fren, ağır ve boşluklu direksiyon, tam yüklüyken 0-80 25-29 sn, birinci vites senkromeçsiz.
+ * Modelin tekeri gerçeğinden büyük (36,5 cm; 6.00-16 yuvarlanırken ~34,3); toplam oran tutsun diye ayna-mahruti 5.59 yazıldı.
+ * Tahmin: tork eğrisinin biçimi, ağırlık dağılımı, lastik, yay, zangırdama eşikleri; salınımlı arka aks yüzünden takla
+ * eşiği biraz düşük. Modelin dingil mesafesi 2,82 m (gerçeği 2,685). Hava direnci, son hız 105 km/h olsun diye
+ * ayarlandı. Kütleye sürücü ve yakıt eklendi.
  */
 const yukcu67: CarConfig = {
   id: 'yukcu-67',
@@ -528,12 +533,12 @@ const yukcu67: CarConfig = {
     torque: [[800, 56], [1500, 71], [2200, 80], [3000, 85], [3800, 82], [4500, 74], [5000, 63], [5400, 48]],
     idle: 800, launch: 2200, limit: 5200, friction: 22,
   },
-  gearbox: { ratios: [4.27, 2.43, 1.43, 1], reverse: 3.9, final: 5.25, efficiency: 0.9, shiftTime: 0.45, maxReverseSpeed: 7 },
-  brakes: { force: 7200, biasFront: 0.6, handbrake: 5400 },
+  gearbox: { ratios: [4.27, 2.46, 1.59, 1], reverse: 5.61, final: 5.59, efficiency: 0.9, shiftTime: 0.45, maxReverseSpeed: 7 },
+  brakes: { force: 6400, biasFront: 0.6, handbrake: 5400 },
   resistance: { drag: 0.96, rolling: 160, grass: 950 },
-  steering: { maxAngle: 0.6, turnRate: 3.4, returnRate: 5.2, parkingRate: 0.3, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 8 },
+  steering: { maxAngle: 0.6, turnRate: 3.2, returnRate: 5, parkingRate: 0.25, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 8 },
   shake: { from: 85, full: 108 },
-  rollover: { from: 70, minG: 0.48, hardG: 0.72, lift: 2.2 },
+  rollover: { from: 70, minG: 0.46, hardG: 0.69, lift: 2.2 },
   trip: { from: 8, time: 0.12, force: 3.2 },
   cameras: {
     chase: { distance: 6.2, height: 2.5 },
@@ -543,9 +548,13 @@ const yukcu67: CarConfig = {
 };
 
 /**
- * Bozkır 66'nın kasalı kardeşi: P2 kamyoneti (1971'de seri üretim, 1300 cc benzinli; tr.wikipedia.org/wiki/Anadol).
- * Tahmin: kütle, ağırlık dağılımı, tork eğrisi (A1 1300'ün 65 bg'ı ölçü alındı), vites oranları (Bozkır 66 ile aynı),
- * son hız (~140 km/h) ve modelin uzunluğu 4,45 m (dingil mesafesi 2,565 m'ye oranlanarak).
+ * Bozkır 66'nın kasalı kardeşi: P2 kamyoneti (1971'de seri üretim). Gerçek veriler: 1298 cc Ford Kent, 54 bg @ 5500
+ * (anadolturkey.com, P2 sayfası). Fabrikanın teknik veri tablosu (anadolturkey.com, anadol_teknik_veriler.pdf):
+ * 4 ileri 3.543 / 2.396 / 1.412 / 1, geri 3.324, pikapta ayna-mahruti 4.444 (binekte 4.125), rölanti 580-700, en çok
+ * 5580 d/d, 6.50-13 lastik, 1000 kg'lık yaprak yaylı sabit arka aks. Tabloda geçen 65 bg brüt (SAE) güçtür.
+ * 91 Nm @ 2500: aynı motorun Ford'daki net değeri (encycarpedia.com, 1970 Escort 1300).
+ * Tahmin: kütle, ağırlık dağılımı, tork eğrisinin biçimi, son hız (~130 km/h; aynı motorlu binek 140, arabateknikbilgi.com)
+ * ve modelin uzunluğu 4,45 m (dingil mesafesi 2,565 m'ye oranlanarak).
  * Model tek parça ve dokulu: gövde boyası dokuda kırmızı maske, camlar dokuya boyanmış (`paintedGlass`).
  */
 const bozkir71: CarConfig = {
@@ -587,14 +596,14 @@ const bozkir71: CarConfig = {
     grassGrip: 0.55, handbrakeGrip: 0.5, powerSlide: 0.55,
   },
   engine: {
-    torque: [[800, 76], [1500, 100], [2700, 112], [3500, 109], [4200, 102], [4800, 93], [5200, 88], [5800, 72]],
-    idle: 850, launch: 2500, limit: 5800, friction: 28,
+    torque: [[700, 66], [1500, 84], [2500, 91], [3500, 88], [4500, 80], [5000, 75], [5500, 69], [5800, 60]],
+    idle: 700, launch: 2400, limit: 5600, friction: 26,
   },
-  gearbox: { ratios: [3.54, 2.39, 1.41, 1], reverse: 3.96, final: 4.3, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
+  gearbox: { ratios: [3.543, 2.396, 1.412, 1], reverse: 3.324, final: 4.444, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
   brakes: { force: 7200, biasFront: 0.62, handbrake: 5200 },
   resistance: { drag: 0.6, rolling: 140, grass: 900 },
   steering: { maxAngle: 0.58, turnRate: 3.6, returnRate: 5.5, parkingRate: 0.35, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
-  shake: { from: 115, full: 145 },
+  shake: { from: 106, full: 134 },
   rollover: { from: 85, minG: 0.5, hardG: 0.75, lift: 2 },
   trip: { from: 8.5, time: 0.12, force: 3 },
   cameras: {
