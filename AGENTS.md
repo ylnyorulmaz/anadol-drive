@@ -51,7 +51,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 
 ### Açılış ve kare döngüsü
 
-Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Altı model de baştan yüklenir (`loadCars`; inen pay yükleme çubuğunda görünür, inmeyen araba menüde kapalı kalır), sonra sahne, fizik dünyası, pist, ses, menü ve girdi kurulur; bütün arabalarla bir kare çizilir ki gölgelendiriciler hazır olsun.
+Her şey `src/main.ts` içindeki `start()` fonksiyonunda bağlanır. Yedi model de baştan yüklenir (`loadCars`; inen pay yükleme çubuğunda görünür, inmeyen araba menüde kapalı kalır), sonra sahne, fizik dünyası, pist, ses, menü ve girdi kurulur; bütün arabalarla bir kare çizilir ki gölgelendiriciler hazır olsun.
 
 Fizik sabit 120 Hz (`PHYSICS_DT`), çizim ekranın hızında. Her karede sırayla:
 
@@ -105,7 +105,7 @@ Kısa haber için `showNotice()` var. Ekran kartında üretilip bir daha çizilm
 | `src/main.ts` | Açılış, kare döngüsü, araba değiştirme, yarış başlatma, çözünürlük ayarı |
 | `src/log.ts`, `src/safe.ts`, `src/storage.ts` | Günlük; süs parçaları saran `safe()` ve `PlayerError`; `localStorage` okuma yazma |
 | `src/loadCars.ts` | Modelleri indirir, yeniden dener, takılan indirmeyi oyuncuya söyler |
-| `src/carsConfig.ts` | Altı arabanın bütün ayarları ve `CarConfig` tipi. Sıra, 1-6 tuşlarının sırasıdır |
+| `src/carsConfig.ts` | Yedi arabanın bütün ayarları ve `CarConfig` tipi. Sıra, 1-7 tuşlarının sırasıdır |
 | `src/settings.ts` | Tarayıcıda saklanan tercihler ve rekorlar, hazır renkler, tur seçenekleri |
 | `src/input.ts`, `src/touch.ts` | Klavye ve fare; telefon tuşları |
 | `src/menu.ts`, `src/hud.ts`, `src/style.css` | Menü ekranları, sürüş göstergesi, görünüm |
@@ -159,7 +159,7 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
 4. `src/carsConfig.ts`: `CarConfig` ekle ve listenin **sonuna** koy. `model.forward` burnun baktığı eksendir. Ölçü tutmuyorsa `model.length` ver. Hangi sayı gerçek veri, hangisi tahmin, yorumda yaz.
 5. Boya: `paint.materials` ve `paint.factory` şart. Boya dokuya gömülüyse `paint.baked`, dokudaki kırmızı yalnız maskeyse `paint.keyed`. Sticker yerleri `stickers`, far ve sinyal yerleri `lamps` içinde (sol yan, araç ekseni).
 6. `src/audio/engineProfiles.ts`: aynı `id` ile profil yaz ve `ENGINE_PROFILES` içine ekle. Unutursan hata çıkmaz, araba sessizce Atmaca SLX sesiyle çalışır.
-7. `index.html` içindeki "1 - 6" yazısını ve README'deki tabloları, tuşları ve atıfları güncelle.
+7. `index.html` içindeki "1 - 7" yazısını ve README'deki tabloları, tuşları ve atıfları güncelle.
 8. Denetle: tekerlekler yere basıyor mu, rakip kopyaları boyanıyor mu, kokpit kamerası nerede, dört köşeden bakınca gerçek marka kalmış mı.
 
 ### Sürüşü ayarlamak
@@ -183,13 +183,13 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
 - **Zor, zorluk seçeneği gelmeden önceki oyunun aynısıdır** (`skill` ve `spread` 1, ikisi de 0.06). Onu ölçü olarak sabit tut, kolaylığı öbür ikisinde ayarla.
 - Yalnız ustalığı düşürmek işe yaramaz: öndeki beklemezse yarış ilk turda kopar. Yalnız bekletmek de yaramaz: beşi oyuncunun hemen önünde toplanır, yer hep sonunculuk olur.
 
-Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. En iyi tura girmesi için pistin 8 bölümü (`SECTORS`) sırayla ve yoldan geçilmiş olmalı. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile 6 arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez.
+Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. En iyi tura girmesi için pistin 8 bölümü (`SECTORS`) sırayla ve yoldan geçilmiş olmalı. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`, `CarLights.ts` içinde `CARS`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez, farları çizilmez. Yarışta 6, yolda 7 araba var.
 
 ### Yol modunu ayarlamak
 
 `src/road/Trip.ts` başındaki sayılar:
 
-- `TRAFFIC`: hangi modeller, hangi yönde, hangi hızla. Toplam 5'i geçmesin, sınırlar yarıştaki 6 arabalık yerlerdir.
+- `TRAFFIC`: hangi modeller, hangi yönde, hangi hızla. Toplam 6'yı geçmesin: oyuncuyla birlikte 7 arabalık yerlerdir (iz, inekler, farlar).
 - `SPACING.open` ve `BUNCHED`: karşıdan gelenlerin arasındaki boşluk, yani sollama fırsatı. Zorluğu asıl bu belirler. Gelen tek tek ve eşit aralıkla gelirse yavaş araba hiç sollanamıyor; o yüzden bir kısmı öbeklenir, araları açılır.
 - `SPAWN`, `SPAWN_AIR`: arabaların belirdiği yer. Kısaltırsan göz önünde ortaya çıkarlar. Farlar `CarLights.ts` içindeki `FADE` ile yavaşça belirir; `HEAD.least` telefonda uzaktan görünmeyi sağlar, küçültme.
 
@@ -225,7 +225,7 @@ Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, l
 - Tabelaların çarpışması yok, yoldan çıkan araba içinden geçer.
 - Oyun kolu desteği ve ikinci pist yok. Yol modu da aynı kapalı pistte sürer, gerçek bir A'dan B'ye yol değildir.
 - Yol modunda bütün trafik tek motor sesi kullanır (`AudioEngine`, `rivals[0]`).
-- Altı modelin hepsi (yaklaşık 15 MB) menüden önce iner.
+- Yedi modelin hepsi (yaklaşık 15 MB) menüden önce iner.
 - Depoda kod için bir `LICENSE` dosyası yok.
 
 Birini düzeltirsen satırını buradan sil.
