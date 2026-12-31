@@ -20,7 +20,7 @@ export const ROUTES: Record<Route, { name: string; rounds: number }> = {
 
 /**
  * Yoldaki öteki arabalar: `car` modelin kimliği, `speed` keyfince gittiği hız aralığı (km/h).
- * Sayıyı 5'in üstüne çıkarma: iz ve inekler 6 arabalık (bkz. AGENTS.md).
+ * Sayıyı 6'nın üstüne çıkarma: iz, inekler ve farlar oyuncuyla birlikte 7 arabalık (bkz. AGENTS.md).
  */
 export const TRAFFIC: { car: string; dir: 1 | -1; speed: [number, number]; color: number }[] = [
   { car: 'haciaga-131', dir: 1, speed: [40, 52], color: 0xe6dcc0 },
@@ -28,6 +28,7 @@ export const TRAFFIC: { car: string; dir: 1 | -1; speed: [number, number]; color
   { car: 'atmaca-slx', dir: -1, speed: [48, 62], color: 0x2a6aa5 },
   { car: 'poyraz-cup', dir: -1, speed: [52, 66], color: 0xd8951a },
   { car: 'napoli-sprint', dir: -1, speed: [48, 62], color: 0x8f989d },
+  { car: 'yukcu-67', dir: 1, speed: [32, 44], color: 0x35523a },
 ];
 const COLORS = [0xe6dcc0, 0x2a6aa5, 0xd8951a, 0x8f989d, 0x1c6468, 0xf2f0e9, 0x7d1620, 0x35523a, 0x4a4f55];
 
