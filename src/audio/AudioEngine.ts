@@ -17,6 +17,8 @@ const RIVAL_GAIN = 0.38;
 const SPEED_OF_SOUND = 343;
 /** Ses bu kadar kez açılamazsa ya da motor sesi bu kadar kez çökerse vazgeçilir, oyun sessiz sürer */
 const MAX_TRIES = 3, MAX_CRASHES = 5;
+/** Radyo cızırtısının en yüksek düzeyi */
+const RADIO_HISS = 0.55;
 /** Çevreden dönen yankının payı: dışarıda ve kokpitte */
 const ROOM = 0.34, ROOM_CABIN = 0.16;
 const RIVAL_PITCH_OFFSETS = [0.968, 0.986, 1.013, 1.028, 1.042];
@@ -41,6 +43,19 @@ function createRoom(ctx: AudioContext, seconds = 0.5): AudioBuffer {
     for (const [ms, level] of c ? [[7.9, 0.5], [17.3, -0.3], [31.1, 0.22], [52, -0.12]] : [[6.1, 0.5], [13.7, -0.32], [26.9, 0.24], [44, -0.13]]) {
       data[Math.floor((ms / 1000) * sr)] += level;
     }
+  }
+  return buf;
+}
+
+/** Yayın bulamayan radyo: hışırtının üstünde seyrek çıtırtılar */
+function createStatic(ctx: AudioContext, seconds = 2.7): AudioBuffer {
+  const sr = ctx.sampleRate, len = Math.floor(sr * seconds), buf = ctx.createBuffer(1, len, sr), data = buf.getChannelData(0), r = rng(77);
+  let swell = 0.5, pop = 0;
+  for (let i = 0; i < len; i++) {
+    if (i % 400 === 0) swell += (r() - swell) * 0.35; // hışırtı dalgalanır
+    if (r() < 38 / sr) pop = 0.4 + 0.6 * r();
+    pop *= 1 - 900 / sr;
+    data[i] = (r() * 2 - 1) * (0.2 + 0.35 * swell + pop);
   }
   return buf;
 }
@@ -82,6 +97,8 @@ export class AudioEngine {
   /** Menü tıkları: oyun duraklayınca susan ana kazançtan geçmez */
   private uiGain: GainNode | null = null;
   private warmthNodes: AudioNode[] = [];
+  /** Radyo cızırtısı */
+  private hiss: GainNode | null = null;
   private room: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private workletReady = false;
@@ -187,6 +204,11 @@ export class AudioEngine {
   relay(on: boolean) {
     if (!this.ctx || !this.uiGain || this.ctx.state !== 'running' || !this._enabled || this._paused) return;
     playNote(this.ctx, this.uiGain, on ? 1750 : 1250, 0, 0.022, 0.05, this.counter);
+  }
+
+  /** Radyonun cızırtısı, 0..1. Yayının kendisi buradan geçmez (bkz. Radio) */
+  setHiss(level: number) {
+    if (this.ctx && this.hiss) this.hiss.gain.setTargetAtTime(level * RADIO_HISS, this.ctx.currentTime, 0.015);
   }
 
   toggle(): boolean {
@@ -301,14 +323,28 @@ export class AudioEngine {
       const ui = ctx.createGain();
       ui.gain.value = this.uiLevel();
       ui.connect(comp);
+      const noise = ctx.createBufferSource();
+      noise.buffer = createStatic(ctx);
+      noise.loop = true;
+      const speaker = ctx.createBiquadFilter(); // küçük kapı hoparlörü
+      speaker.type = 'bandpass';
+      speaker.frequency.value = 2100;
+      speaker.Q.value = 0.6;
+      const hiss = ctx.createGain();
+      hiss.gain.value = 0;
+      noise.connect(speaker);
+      speaker.connect(hiss);
+      hiss.connect(comp);
+      noise.start();
       const effects = new Effects(ctx, master, this.counter);
-      this.warmthNodes = [echoHp, echo, room, lowShelf, highShelf, masterLp, trim, softClip];
-      this.counter.add(11);
+      this.warmthNodes = [echoHp, echo, room, lowShelf, highShelf, masterLp, trim, softClip, noise, speaker, hiss];
+      this.counter.add(14);
 
       this.ctx = ctx;
       this.masterGain = master;
       this.uiGain = ui;
       this.room = room;
+      this.hiss = hiss;
       this.limiter = comp;
       this.effects = effects;
       this.workletReady = true;
@@ -721,7 +757,7 @@ export class AudioEngine {
     this.limiter?.disconnect();
     if (this.masterGain) this.counter.add(-(3 + this.warmthNodes.length));
     this.warmthNodes = [];
-    this.masterGain = this.uiGain = this.room = null;
+    this.masterGain = this.uiGain = this.room = this.hiss = null;
     this.limiter = null;
     if (this.ctx) {
       this.ctx.onstatechange = null;

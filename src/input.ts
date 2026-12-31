@@ -23,6 +23,7 @@ export interface Actions {
   shift: (dir: 1 | -1) => void;
   toggleGearbox: () => void;
   toggleSound: () => void;
+  radio: () => void;
   toggleShowcase: () => void;
   /** Esc: önce vitrinden çıkar, değilse duraklatır */
   escape: () => void;
@@ -50,6 +51,7 @@ export class Input {
       KeyQ: () => actions.shift(-1),
       KeyM: actions.toggleGearbox,
       KeyN: actions.toggleSound,
+      KeyT: actions.radio,
       KeyF: actions.toggleShowcase,
       Escape: actions.escape,
       KeyP: actions.pause,

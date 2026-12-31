@@ -54,6 +54,9 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
 #menu button:hover { background: rgb(32 22 18 / .85); }
 #menu button[aria-pressed="true"] { background: var(--amber); color: var(--dark); font-weight: 600; }
 #menu [aria-pressed="true"] kbd { background: rgb(42 29 23 / .18); }
+#radio span { text-align: left; line-height: 1.2; }
+#radio b { font-weight: inherit; }
+#radio small { display: block; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 400; }
 
 /* Devir + hız + vites */
 #gauge { position: fixed; right: 24px; bottom: 24px; width: 188px; height: 188px; text-align: center; border-radius: 50%; background: var(--panel); }
@@ -235,6 +238,7 @@ kbd { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: rgb(255
   .touch .pad > div { width: 76px; }
   .touch .pedals { width: 162px; }
   .touch #menu { flex-direction: column; align-items: flex-end; }
+  .touch #radio { order: 1; } /* Yola dön ve Menü alıştığı yerde kalsın */
   .touch #screens { align-items: flex-end; }
   .touch #rotate {
     display: block; position: fixed; left: 50%; top: 40vh; width: max-content; max-width: 78vw; box-sizing: border-box; padding: 10px 16px;
