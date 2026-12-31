@@ -8,8 +8,8 @@ export interface LampState {
   right: boolean;
 }
 
-/** Oyuncu ve 5 araba; araba başına 2 far, 4 sinyal */
-const CARS = 6, LAMPS = 6;
+/** Oyuncu ve 6 araba; araba başına 2 far, 4 sinyal */
+const CARS = 7, LAMPS = 6;
 /** Işık halesinin çapı (m) ve uzakta küçülebileceği en küçük çap (CSS pikseli). Karşıdan gelen telefonda bununla seçilir. */
 const HEAD = { size: 0.85, least: 14 }, SIGNAL = { size: 0.6, least: 6 };
 /** Farlar bu uzaklıktan itibaren yavaşça belirir (m): ileride yola çıkan araba birden parlamasın */

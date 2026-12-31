@@ -50,7 +50,7 @@ export class TyreEffects {
   private readonly limits = matchMedia('(pointer: coarse)').matches ? MOBILE : DESKTOP;
   private readonly puffs: Puffs;
   private readonly marks: Marks;
-  private readonly slots = Array.from({ length: 6 }, () => ({ car: null as Car | null, trails: [0, 1, 2, 3].map(() => new Trail()) }));
+  private readonly slots = Array.from({ length: 7 }, () => ({ car: null as Car | null, trails: [0, 1, 2, 3].map(() => new Trail()) }));
 
   constructor(sun: Vector3) {
     this.puffs = new Puffs(this.limits.puffs, MAX_LIFE * this.limits.life, sun);
