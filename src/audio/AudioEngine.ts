@@ -1,5 +1,8 @@
 import { Vector3, type PerspectiveCamera } from 'three';
+import { log } from '../log';
 import type { Session } from '../race/Race';
+import { GIVE_UP } from '../safe';
+import { readText, writeText } from '../storage';
 import type { Car } from '../vehicle/Car';
 import { getEngineProfile } from './engineProfiles';
 import { Effects, playNote } from './Effects';
@@ -12,6 +15,8 @@ const MAX_RIVAL_VOICES = 3;
 const RIVAL_MAX_DIST = 165;
 const RIVAL_GAIN = 0.38;
 const SPEED_OF_SOUND = 343;
+/** Ses bu kadar kez açılamazsa ya da motor sesi bu kadar kez çökerse vazgeçilir, oyun sessiz sürer */
+const MAX_TRIES = 3, MAX_CRASHES = 5;
 /** Çevreden dönen yankının payı: dışarıda ve kokpitte */
 const ROOM = 0.34, ROOM_CABIN = 0.16;
 const RIVAL_PITCH_OFFSETS = [0.968, 0.986, 1.013, 1.028, 1.042];
@@ -82,6 +87,10 @@ export class AudioEngine {
   private workletReady = false;
   private initStarted = false;
   private failed = false;
+  private tries = 0;
+  private crashes = 0;
+  /** Üst üste güncellenemeyen kare */
+  private badFrames = 0;
 
   private playerVoice: EngineVoice | null = null;
   private effects: Effects | null = null;
@@ -150,6 +159,11 @@ export class AudioEngine {
     return this.workletReady && this.ctx !== null && !this.failed;
   }
 
+  /** Ses açık ama açılamadı ya da çalışırken bozuldu */
+  get broken() {
+    return this._enabled && this.failed;
+  }
+
   /** ?sounds geliştirme paneli çalarken oyun sesini geçici sustur */
   setPanelSolo(active: boolean) {
     this._panelSolo = active;
@@ -178,7 +192,12 @@ export class AudioEngine {
   toggle(): boolean {
     this._enabled = !this._enabled;
     this.saveMutePref(this._enabled);
+    log.info('ses', this._enabled ? 'Oyuncu açtı' : 'Oyuncu kapattı');
     if (this._enabled) {
+      if (this.failed) { // kapatıp açmak yeniden dener
+        this.failed = this.initStarted = false;
+        this.tries = this.crashes = this.badFrames = 0;
+      }
       void this.unlock();
     }
     this.applyMasterGain();
@@ -193,46 +212,34 @@ export class AudioEngine {
   }
 
   private loadMutePref(): boolean {
-    try {
-      const v = localStorage.getItem(STORAGE_KEY);
-      if (v === '0' || v === 'false') return false;
-      if (v === '1' || v === 'true') return true;
-    } catch {
-      // gizli mod / depolama kapalı olabilir
-    }
-    return true;
+    const v = readText(STORAGE_KEY);
+    return v !== '0' && v !== 'false';
   }
 
   private saveMutePref(on: boolean) {
-    try {
-      localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
-    } catch {
-      // yoksay
-    }
+    writeText(STORAGE_KEY, on ? '1' : '0');
   }
 
   private async unlock() {
     if (this.failed) return;
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && this._enabled && !document.hidden) {
-        try { await this.ctx.resume(); } catch { /* yoksay */ }
-      }
+      if (this._enabled && !document.hidden) this.resume();
       return;
     }
     if (this.initStarted) return;
     this.initStarted = true;
 
+    let ctx: AudioContext | undefined;
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx || !AudioCtx.prototype) {
-        this.failed = true;
+        this.giveUp('Tarayıcıda Web Audio yok');
         return;
       }
-      const ctx = new AudioCtx();
+      ctx = new AudioCtx();
       if (!ctx.audioWorklet) {
         await ctx.close();
-        this.failed = true;
-        console.warn('[AudioEngine] AudioWorklet desteklenmiyor, oyun sessiz devam edecek.');
+        this.giveUp('AudioWorklet yok (https olmayan adres ya da eski tarayıcı)');
         return;
       }
 
@@ -294,6 +301,7 @@ export class AudioEngine {
       const ui = ctx.createGain();
       ui.gain.value = this.uiLevel();
       ui.connect(comp);
+      const effects = new Effects(ctx, master, this.counter);
       this.warmthNodes = [echoHp, echo, room, lowShelf, highShelf, masterLp, trim, softClip];
       this.counter.add(11);
 
@@ -302,21 +310,45 @@ export class AudioEngine {
       this.uiGain = ui;
       this.room = room;
       this.limiter = comp;
-      this.effects = new Effects(ctx, master, this.counter);
+      this.effects = effects;
       this.workletReady = true;
 
-      if (ctx.state === 'suspended' && this._enabled && !document.hidden) {
-        await ctx.resume();
-      }
+      const opened = ctx;
+      // iOS arama ya da Siri gelince bağlamı kendisi durdurur ("interrupted"); dokununca unlock() sürdürür
+      ctx.onstatechange = () => log.debug('ses', `Durum: ${opened.state}`);
+      log.info('ses', 'Hazır', { durum: ctx.state, hz: ctx.sampleRate, gecikme: ctx.baseLatency });
 
-      removeEventListener('keydown', this.unlockHandler);
-      removeEventListener('pointerdown', this.unlockHandler);
-      removeEventListener('pointerup', this.unlockHandler);
+      if (this._enabled && !document.hidden) this.resume();
     } catch (err) {
-      this.failed = true;
-      console.warn('[AudioEngine] Ses başlatılamadı, oyun sessiz devam edecek:', err);
+      void ctx?.close().catch(() => {}); // yarım kalan bağlam
+      if (++this.tries < MAX_TRIES) {
+        log.warn('ses', `Başlatılamadı, sonraki dokunuşta yeniden denenecek (${this.tries}/${MAX_TRIES})`, err);
+        this.initStarted = false;
+      } else this.giveUp('Başlatılamadı', err);
     }
   }
+
+  /** Uykudaki sesi sürdürür. Tarayıcı izin vermezse sonraki dokunuş yeniden dener. */
+  private resume() {
+    if (!this.ctx || this.ctx.state === 'running' || this.ctx.state === 'closed') return;
+    this.ctx.resume().catch((err: unknown) => log.warn('ses', 'Sürdürülemedi', err));
+  }
+
+  /** Oyun sessiz sürer; ayarlarda "Açılamadı" yazar */
+  private giveUp(why: string, err?: unknown) {
+    log.error('ses', `${why}. Oyun sessiz sürüyor`, err);
+    this.failed = true;
+    this.teardown();
+    this.onMuteChange?.(this._enabled);
+  }
+
+  /** Bir motor sesi çöktü: sıradaki karede hepsi yeniden kurulur, sürekli çöküyorsa ses kapanır */
+  private voiceCrashed = () => {
+    if (!this.ctx) return;
+    if (++this.crashes > MAX_CRASHES) return this.giveUp('Motor sesi sürekli çöküyor');
+    this.lastCar = null;
+    this.clearRivals();
+  };
 
   private targetMasterLevel(): number {
     return this._enabled && !this._panelSolo && !this._paused && !document.hidden ? 0.58 : 0;
@@ -332,9 +364,7 @@ export class AudioEngine {
     const target = this.targetMasterLevel();
     this.masterGain.gain.setTargetAtTime(target, now, 0.03);
     this.uiGain?.gain.setTargetAtTime(this.uiLevel(), now, 0.03);
-    if (target > 0 && this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
+    if (target > 0) this.resume();
   }
 
   private handleVisibility() {
@@ -343,16 +373,27 @@ export class AudioEngine {
     if (document.hidden) {
       this.masterGain.gain.setTargetAtTime(0, now, 0.015);
       // Ses kısıldıktan sonra durdur, yoksa çıt diye kesilir
-      setTimeout(() => { if (document.hidden) void this.ctx?.suspend(); }, 80);
+      setTimeout(() => { if (document.hidden) this.ctx?.suspend().catch((err: unknown) => log.warn('ses', 'Durdurulamadı', err)); }, 80);
     } else if (this._enabled && !this._panelSolo) {
-      void this.ctx.resume();
+      this.resume();
       this.masterGain.gain.setTargetAtTime(this.targetMasterLevel(), now, 0.04);
     }
   }
 
   /** Tek çerçeve güncellemesi — main.ts'te frame() içinden yalnızca bu çağrılır. */
   update(dt: number, frame: AudioFrame) {
-    if (!this.workletReady || !this.ctx || !this.masterGain) return;
+    if (!this.workletReady) return;
+    try {
+      this.advance(dt, frame);
+      this.badFrames = 0;
+    } catch (err) {
+      log.error('ses', 'Bu karede güncellenemedi', err);
+      if (++this.badFrames >= GIVE_UP) this.giveUp('Düzelmedi');
+    }
+  }
+
+  private advance(dt: number, frame: AudioFrame) {
+    if (!this.ctx || !this.masterGain) return;
 
     const { car, rivals, race, camera, cameraMode } = frame;
     const phys = car.physics;
@@ -464,6 +505,7 @@ export class AudioEngine {
       initialThrottle: car.physics.drivetrain.throttle,
       initialGain: 0,
       counter: this.counter,
+      crashed: this.voiceCrashed,
     });
     this.playerVoice.update({
       rpm: car.physics.drivetrain.rpm,
@@ -494,6 +536,7 @@ export class AudioEngine {
         initialRpm: profile.idleRpm,
         initialThrottle: 0,
         counter: this.counter,
+        crashed: this.voiceCrashed,
       });
       this.rivalSlots.push({
         car: null,
@@ -661,6 +704,12 @@ export class AudioEngine {
     removeEventListener('pointerdown', this.unlockHandler);
     removeEventListener('pointerup', this.unlockHandler);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
+    this.teardown();
+  }
+
+  /** Düğümleri söker ve bağlamı kapatır; dinleyiciler kalır, ses yeniden açılabilir */
+  private teardown() {
+    this.lastCar = null;
     this.clearRivals();
     this.playerVoice?.dispose();
     this.playerVoice = null;
@@ -675,7 +724,8 @@ export class AudioEngine {
     this.masterGain = this.uiGain = this.room = null;
     this.limiter = null;
     if (this.ctx) {
-      void this.ctx.close();
+      this.ctx.onstatechange = null;
+      this.ctx.close().catch((err: unknown) => log.warn('ses', 'Kapatılamadı', err));
       this.ctx = null;
     }
     this.workletReady = false;

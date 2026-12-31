@@ -1,19 +1,22 @@
 import { CAMERA_NAMES } from './cameras';
 import type { CarConfig } from './carsConfig';
-import { clock } from './hud';
+import { clock, copyFrom } from './hud';
+import { log, logText } from './log';
 import { DIFFICULTIES, type Difficulty, type Race } from './race/Race';
 import { ROUTES, type Route, type Trip } from './road/Trip';
 import { LAP_CHOICES, type Mode, PAINTS, PLAIN, type Records, type Settings } from './settings';
 import { NUMBERS, STRIPES } from './vehicle/stickers';
 
-export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'results';
+export type Screen = 'main' | 'race' | 'settings' | 'controls' | 'log' | 'results';
 
 export interface MenuHost {
   settings: Settings;
   records: Records;
   /** Sürmekte olan yarış ya da serbest sürüş var mı (Devam et / Baştan başla görünsün mü) */
   active: () => boolean;
-  sound: () => boolean;
+  sound: () => 'on' | 'off' | 'broken';
+  /** Modeli inmiş mi; inmeyen araba seçilemez */
+  available: (car: number) => boolean;
   /** Menü tıkı: gezinirken false, bir şey seçince true */
   tick: (chosen: boolean) => void;
   start: () => void;
@@ -57,7 +60,8 @@ export class Menu {
       b.setAttribute('role', 'radio');
       const line = (tag: string, text: string) => b.append(Object.assign(document.createElement(tag), { textContent: text }));
       line('b', c.name);
-      line('span', `${horsepower(c)} bg · ${c.mass} kg`);
+      b.disabled = !host.available(i);
+      line('span', b.disabled ? 'İnmedi, sayfayı yenile' : `${horsepower(c)} bg · ${c.mass} kg`);
       line('span', c.drivetrain === 'RWD' ? 'Arkadan itiş' : 'Önden çekiş');
       b.addEventListener('click', () => this.pickCar(i));
       $('#cards').append(b);
@@ -81,6 +85,8 @@ export class Menu {
     on('m-restart', () => this.host.start());
     on('m-settings', () => this.open('settings'));
     on('m-controls', () => this.open('controls'));
+    on('m-log', () => this.open('log'));
+    on('log-copy', () => void copyFrom($('#log-copy')));
     on('m-start', () => this.host.start());
     on('again', () => this.host.start());
     on('r-new', () => this.open('race'));
@@ -106,6 +112,16 @@ export class Menu {
     }
     this.stack.push(screen);
     this.show();
+    if (screen !== 'log') return;
+    const box = $('#log-text');
+    box.textContent = logText();
+    box.scrollTop = box.scrollHeight; // en yeni satır altta
+  }
+
+  /** Sürüş yarıda kesildi: hangi ekran açık olursa olsun ana menüye döner */
+  home() {
+    this.stack = ['main'];
+    this.show();
   }
 
   close() {
@@ -127,6 +143,7 @@ export class Menu {
 
   private show() {
     const { screen } = this;
+    log.debug('menü', screen ?? 'kapandı');
     this.root.hidden = screen === null;
     $('#hud').inert = screen !== null;
     this.root.querySelectorAll<HTMLElement>('[data-screen]').forEach((s) => { s.hidden = s.dataset.screen !== screen; });
@@ -171,7 +188,7 @@ export class Menu {
     value('o-level', DIFFICULTIES[s.difficulty].name);
     $('#o-laps').hidden = $('#o-level').hidden = s.mode !== 'race';
     $('#o-route').hidden = s.mode !== 'road';
-    value('o-sound', this.host.sound() ? 'Açık' : 'Kapalı');
+    value('o-sound', { on: 'Açık', off: 'Kapalı', broken: 'Açılamadı' }[this.host.sound()]);
     value('o-gearbox', s.gearbox === 'auto' ? 'Otomatik' : 'Manuel');
     value('o-camera', CAMERA_NAMES[s.camera]);
   }
@@ -216,7 +233,7 @@ export class Menu {
   /** Yukarı / aşağı tuşlarının gezdiği duraklar; araç kartları ve renkler birer duraktır */
   private stops(): HTMLElement[] {
     const section = this.root.querySelector<HTMLElement>(`[data-screen="${this.screen}"]`);
-    return [...(section?.querySelectorAll('button') ?? [])].filter((b) => !b.hidden && b.tabIndex >= 0);
+    return [...(section?.querySelectorAll('button') ?? [])].filter((b) => !b.hidden && !b.disabled && b.tabIndex >= 0);
   }
 
   /** Menü açıkken bütün tuşlar buraya gelir. true: tuş oyuna geçmesin. */
@@ -244,7 +261,7 @@ export class Menu {
       this.host.tick(false);
     } else if (horizontal) {
       if (this.cards.includes(focused)) {
-        const next = (this.host.settings.car + horizontal + this.cards.length) % this.cards.length;
+        const next = this.cards.indexOf(cycle(this.cards.filter((c) => !c.disabled), focused, horizontal));
         this.pickCar(next);
         this.cards[next].focus();
         this.host.tick(false);

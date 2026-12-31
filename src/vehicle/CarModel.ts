@@ -5,6 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CarConfig } from '../carsConfig';
+import { log } from '../log';
 import type { CarPhysics } from './CarPhysics';
 import { createContactShadow } from './contactShadow';
 import { createCupWheels } from './cupWheels';
@@ -67,12 +68,12 @@ export class CarModel {
     const found = forceTemp || cfg.model.cupWheels ? null : findWheels(body) ?? (splitWheels(body) ? findWheels(body) : null);
     if (cfg.model.cupWheels) {
       this.wheels = createCupWheels(cfg.model.cupWheels, this.root);
-      console.log(`[${cfg.name}] Prosedürel tekerlekler fiziğe bağlandı: ${this.wheels.map((w) => w.parts[0].name).join(', ')}`);
+      log.debug('model', `${cfg.name}: Prosedürel tekerlekler fiziğe bağlandı: ${this.wheels.map((w) => w.parts[0].name).join(', ')}`);
     } else if (found) {
-      console.log(`[${cfg.name}] Tekerlekler fiziğe bağlandı: ${found.map((w) => w.parts.map((p) => p.name).join('+')).join(', ')}`);
+      log.debug('model', `${cfg.name}: Tekerlekler fiziğe bağlandı: ${found.map((w) => w.parts.map((p) => p.name).join('+')).join(', ')}`);
       this.wheels = found;
     } else {
-      console.warn(`[${cfg.name}] Ayrı tekerlek bulunamadı, geçici tekerlekler ekleniyor.`);
+      log.warn('model', `${cfg.name}: ayrı tekerlek bulunamadı, geçici tekerlekler ekleniyor`);
       this.wheels = createTempWheels(body);
     }
 
@@ -281,16 +282,18 @@ function smokeGlass(root: Object3D, names: RegExp): MeshPhysicalMaterial {
 function fitToLength(name: string, body: Object3D, length: number, clearance: number) {
   const box = new Box3().setFromObject(body, true);
   const size = box.getSize(new Vector3());
-  if (size.x > size.z) console.warn(`[${name}] Model enine duruyor olabilir, carsConfig'teki forward eksenini kontrol et.`);
+  if (size.x > size.z) log.warn('model', `${name}: enine duruyor olabilir, carsConfig'teki forward eksenini kontrol et`);
   const k = length / size.z;
   body.scale.setScalar(k);
   body.position.set((-(box.min.x + box.max.x) / 2) * k, clearance - box.min.y * k, (-(box.min.z + box.max.z) / 2) * k);
   body.updateMatrixWorld(true);
   const fmt = (v: Vector3) => `${v.x.toFixed(2)} x ${v.y.toFixed(2)} x ${v.z.toFixed(2)}`;
-  console.log(`[${name}] En x boy x uzunluk: ${fmt(size)} -> ${fmt(size.clone().multiplyScalar(k))} m (ölçek ${k.toFixed(4)})`);
+  log.debug('model', `${name}: en x boy x uzunluk: ${fmt(size)} -> ${fmt(size.clone().multiplyScalar(k))} m (ölçek ${k.toFixed(4)})`);
 }
 
+/** Uzun döküm: yalnız konsol tamamen açıkken (`?log`), günlüğü doldurmasın */
 function logNodes(name: string, scene: Object3D) {
+  if (!log.verbose) return;
   const rows: string[] = [];
   scene.traverse((o) => {
     let depth = 0;

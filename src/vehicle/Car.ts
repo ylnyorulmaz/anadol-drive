@@ -22,6 +22,12 @@ export class Car {
     return this.curr.p.y;
   }
 
+  /** Fizik sayıları bozuldu mu (NaN): böyle araba çizilemez, kamerayı da bozar */
+  get broken() {
+    const { p, q } = this.curr;
+    return !Number.isFinite(p.x + p.y + p.z + q.x + q.y + q.z + q.w + this.physics.speed);
+  }
+
   /** Her fizik adımından sonra */
   capture() {
     const { prev, curr } = this;

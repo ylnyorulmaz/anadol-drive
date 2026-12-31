@@ -19,6 +19,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
 - **Çevre.** Lastik dumanı, toz ve lastik izi (gazı kesmek tek başına iz bırakmaz, fren ve kayma bırakır); çiçekler, böcekler ve arabadan kaçan inekler.
 - **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu.
+- **Kayıtlar.** Oyun takılırsa Ayarlar > Kayıtlar neyin olduğunu gösterir ve kopyalar. Kayıt yalnız o tarayıcıda durur, hiçbir yere gönderilmez.
 
 | # | Araba | Menüdeki güç ve ağırlık | Çekiş | Vites | Düz yolda son hız | Zangırdama başlar |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -66,11 +67,12 @@ npm run dev      # http://localhost:5173
 | `npm run preview` | `dist/` içindeki derlemeyi yerelde açar |
 | `npm run deploy` | Derler ve **canlı siteyi değiştirir** (aşağıya bak) |
 
-Oyun WebGL 2 ister. Açılmazsa tarayıcıda donanım hızlandırmanın açık olduğuna bak. AudioWorklet desteklenmiyorsa oyun sessiz çalışır; telefondan yerel ağdaki `http://` adresine bağlanınca olan da budur.
+Oyun WebGL 2 ister. Açılmazsa tarayıcıda donanım hızlandırmanın açık olduğuna bak. AudioWorklet desteklenmiyorsa oyun sessiz çalışır, ayarlarda sesin yanında "Açılamadı" yazar; telefondan yerel ağdaki `http://` adresine bağlanınca olan da budur.
 
 Geliştirmeye yarayan adres ekleri:
 
 - `?sounds`: motor seslerini canlı ayarlama paneli (yalnız `npm run dev`).
+- `?log`: günlüğün bütün satırlarını konsola da yazar (yoksa yalnız uyarı ve hatalar düşer).
 - `?tempWheels`: modelin tekerlekleri yerine geçici tekerlekler.
 
 `npm run dev` sırasında tarayıcı konsolunda `game` nesnesi durur: `game.car`, `game.race`, `game.trip`, `game.world`, `game.settings`...
@@ -104,6 +106,7 @@ Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikle
 | İnek sürüleri | `src/world/nature/Herds.ts` (`HERDS`) |
 | Motor sesleri | `src/audio/engineProfiles.ts` |
 | Lastik, rüzgâr, yol sesi düzeyi | `src/audio/Effects.ts` (dosyanın başı) |
+| Hata olunca ne yapılacağı | `src/main.ts` (`guardedFrame`), `src/safe.ts` |
 | Menü ve gösterge yazıları | `index.html`, `src/menu.ts`, `src/hud.ts` |
 
 Dosyaların tamamı, kodun kuralları ve yeni araba ekleme adımları [AGENTS.md](AGENTS.md) içinde. Claude Code kullanıyorsan [CLAUDE.md](CLAUDE.md) kendiliğinden okunur.

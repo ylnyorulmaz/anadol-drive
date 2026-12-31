@@ -1,4 +1,5 @@
 import type { EngineProfile } from './engineProfiles';
+import { log } from '../log';
 
 export interface EngineVoiceState {
   rpm: number;
@@ -40,6 +41,8 @@ export class EngineVoice {
       initialThrottle?: number;
       limiter?: boolean;
       counter?: NodeCounter;
+      /** Sentezleyici çöktü: bu ses bir daha çıkmaz, yenisi kurulmalı */
+      crashed?: () => void;
     } = {},
   ) {
     this.worklet = new AudioWorkletNode(ctx, 'engine-processor', {
@@ -54,6 +57,11 @@ export class EngineVoice {
         limiter: options.limiter ?? false,
       },
     });
+
+    this.worklet.onprocessorerror = () => {
+      log.error('ses', `Motor sesi çöktü (${profile.id})`);
+      options.crashed?.();
+    };
 
     this.gain = ctx.createGain();
     this.gain.gain.value = options.initialGain ?? 1;

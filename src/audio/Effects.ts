@@ -543,10 +543,10 @@ export class Effects {
     if (this.disposed) return;
     this.disposed = true;
     for (const s of this.sources) {
-      try { s.stop(); } catch { /* yoksay */ }
+      try { s.stop(); } catch { /* zaten durmuş */ }
     }
     for (const l of this.lfos) {
-      try { l.stop(); } catch { /* yoksay */ }
+      try { l.stop(); } catch { /* zaten durmuş */ }
     }
     for (const n of this.nodes) {
       n.disconnect();

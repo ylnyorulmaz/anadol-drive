@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { log } from '../log';
 import type { Car } from '../vehicle/Car';
 import { PHYSICS_DT, type DriveInput } from '../vehicle/CarPhysics';
 import type { Track } from '../world/track';
@@ -104,7 +105,10 @@ export class Race implements Session {
   /** Fizik adımından önce: bütün arabaları sürer. */
   step(playerInput: DriveInput) {
     this.time += PHYSICS_DT;
-    if (this.state === 'countdown' && this.time >= 0) this.state = 'running';
+    if (this.state === 'countdown' && this.time >= 0) {
+      this.state = 'running';
+      log.debug('yarış', 'Start');
+    }
     const waiting = this.state === 'countdown', { wait, chase } = DIFFICULTIES[this.difficulty];
 
     for (const r of this.racers) {
@@ -123,7 +127,10 @@ export class Race implements Session {
       r.car.physics.step(driver.drive(r.car.physics, r.at, others, pace, PHYSICS_DT));
       if (driver.needsRescue(r.car.physics, r.at, PHYSICS_DT) || r.car.y < -40) {
         const s = this.rescueSpot(r);
-        if (s) r.car.teleport(s.p, s.t);
+        if (s) {
+          r.car.teleport(s.p, s.t);
+          log.debug('yarış', `${r.name} takıldı, yola kondu`, { saniye: +this.time.toFixed(1), yol: Math.round(r.progress) });
+        }
       }
     }
   }
@@ -143,11 +150,14 @@ export class Race implements Session {
       if (at.dist < SECTOR_REACH && Math.floor(along * SECTORS) === r.sectors) r.sectors++;
       if (this.lapOf(r) > r.laps + 1 && r.finish === null) {
         r.laps++;
-        if (r.sectors === SECTORS) r.bestLap = Math.min(r.bestLap, this.time - r.lapStart);
+        const whole = r.sectors === SECTORS;
+        if (whole) r.bestLap = Math.min(r.bestLap, this.time - r.lapStart);
+        if (r === this.player) log.info('yarış', `${r.laps}. tur ${(this.time - r.lapStart).toFixed(2)} s${whole ? '' : ', kestirme olduğu için sayılmadı'}`);
         r.sectors = 0;
         r.lapStart = this.time;
         if (r.laps === this.laps) {
           r.finish = this.time;
+          log.info('yarış', `${r.name} ${this.racers.filter((o) => o.finish !== null).length}. bitirdi, ${r.finish.toFixed(2)} s`);
           if (r === this.player) {
             this.state = 'finished';
             this.cooldown = new AiDriver(this.track, this.ramps, 0.55, 0, at.offset);

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { log } from '../log';
 
 const cache = new WeakMap<BufferGeometry, BufferGeometry>();
 
@@ -11,8 +12,18 @@ export function simplified(src: BufferGeometry, keepShading = false): BufferGeom
   if (!src.index || src.index.count < 3000 || !MeshoptSimplifier.supported) return src;
   const known = cache.get(src);
   if (known) return known;
+  let light = src;
+  try {
+    light = lighten(src, keepShading);
+  } catch (err) {
+    log.warn('model', 'Geometri hafifletilemedi, ağır hâli kullanılıyor', err);
+  }
+  cache.set(src, light);
+  return light;
+}
 
-  const index = Uint32Array.from(src.index.array);
+function lighten(src: BufferGeometry, keepShading: boolean): BufferGeometry {
+  const index = Uint32Array.from(src.index!.array);
   const { position: p, normal } = src.attributes;
   // GLB'den gelen köşe verisi iç içe olabilir, düz diziye aç
   const flat = (a: typeof p) => Float32Array.from({ length: a.count * 3 }, (_, i) => a.getComponent(Math.floor(i / 3), i % 3));
@@ -26,8 +37,8 @@ export function simplified(src: BufferGeometry, keepShading = false): BufferGeom
   const g = new BufferGeometry();
   for (const [key, attr] of Object.entries(src.attributes)) g.setAttribute(key, attr);
   g.setIndex(new BufferAttribute(result, 1));
-  cache.set(src, g);
   return g;
 }
 
-export const simplifierReady = MeshoptSimplifier.ready;
+/** Açılamazsa da biter: rakipler o zaman ağır geometriyle çizilir */
+export const simplifierReady = MeshoptSimplifier.ready.catch((err: unknown) => log.warn('model', 'Hafifletici açılamadı', err));

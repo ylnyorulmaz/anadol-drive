@@ -17,33 +17,17 @@ export class Atmosphere {
   private right = new Vector3();
   private up = new Vector3();
   private center = new Vector3();
+  private sky?: Sky;
+  /** Yansımanın çekildiği küçük sahne: gökyüzü ve altta sıcak zemin rengi */
+  private envScene = new Scene();
 
-  constructor(scene: Scene, renderer: WebGLRenderer) {
-    const sky = new Sky();
-    sky.scale.setScalar(4000);
-    const u = sky.material.uniforms;
-    u.rayleigh.value = 2;
-    u.mieCoefficient.value = 0.006;
-    u.mieDirectionalG.value = 0.8;
-    u.cloudCoverage.value = 0.42;
-    u.cloudDensity.value = 0.5;
-    u.sunPosition.value.copy(this.dir);
-
-    // Ortam ışığı: aynı gökyüzü + altta sıcak zemin rengi. Kaportadaki yansıma buradan gelir.
-    const envScene = new Scene();
-    u.showSunDisc.value = 0; // disk yansımada parlak noktacıklar yapar
-    envScene.add(sky);
-    const ground = new Mesh(
+  constructor(private scene: Scene, private renderer: WebGLRenderer) {
+    this.envScene.add(new Mesh(
       new SphereGeometry(500, 32, 8, 0, Math.PI * 2, Math.PI * 0.502, Math.PI * 0.498),
       new MeshBasicMaterial({ color: new Color(0.3, 0.22, 0.13), side: BackSide }),
-    );
-    envScene.add(ground);
-    const pmrem = new PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(envScene, 0, 0.1, 10000).texture;
+    ));
     scene.environmentIntensity = 0.5;
-    pmrem.dispose();
-    u.showSunDisc.value = 1;
-    scene.add(sky);
+    this.paintSky();
 
     scene.fog = new FogExp2(0xe0b78c, 0.0011);
     scene.add(new HemisphereLight(0xe6d8cc, 0x9a6f3c, 0.55));
@@ -57,6 +41,33 @@ export class Atmosphere {
     scene.add(s, s.target);
     this.right.crossVectors(new Vector3(0, 1, 0), this.dir).normalize();
     this.up.crossVectors(this.dir, this.right);
+  }
+
+  /**
+   * Gökyüzünü ve ondan gelen ortam ışığını kurar; kaportadaki yansıma da budur. Bulut dokusu ile yansıma yalnız ekran
+   * kartının belleğinde durur: WebGL bağlamı kopup dönünce yeniden çağrılmalı, yoksa bulutlar silinir, arabalar kararır.
+   */
+  paintSky() {
+    this.sky?.removeFromParent();
+    this.sky?.dispose();
+    this.scene.environment?.dispose();
+    const sky = this.sky = new Sky();
+    sky.scale.setScalar(4000);
+    const u = sky.material.uniforms;
+    u.rayleigh.value = 2;
+    u.mieCoefficient.value = 0.006;
+    u.mieDirectionalG.value = 0.8;
+    u.cloudCoverage.value = 0.42;
+    u.cloudDensity.value = 0.5;
+    u.sunPosition.value.copy(this.dir);
+
+    u.showSunDisc.value = 0; // disk yansımada parlak noktacıklar yapar
+    this.envScene.add(sky);
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(this.envScene, 0, 0.1, 10000).texture;
+    pmrem.dispose();
+    u.showSunDisc.value = 1;
+    this.scene.add(sky);
   }
 
   /** Gölge alanı arabayı izler; titremesin diye gölge haritasının piksellerine oturtulur. */
