@@ -30,6 +30,7 @@
       <div id="menu">
         <div id="garage" role="group" aria-label="Araç seç"></div>
         <button id="sound" type="button" aria-pressed="true"><kbd>N</kbd>Ses</button>
+        <button id="radio" type="button" aria-pressed="false" title="Radyo: caz, türkü, rock, klasik (T)"><kbd>T</kbd><span><b>Radyo</b><small></small></span></button>
         <button id="reset" type="button">Yola dön</button>
         <button id="pause" type="button"><kbd>Esc</kbd>Menü</button>
       </div>
@@ -46,7 +47,7 @@
       <div id="corner">
         <div id="help">
           <b>W A S D</b> / <b>oklar</b> sür · <b>Space</b> el freni · <b>E</b> vites büyüt · <b>Q</b> küçült · <b>M</b> otomatik / manuel<br />
-          <b>C</b> kamera · <b>Z X V</b> etrafa bak · <b>F</b> vitrin · <b>R</b> yola dön · <b>N</b> ses · <b>Esc</b> menü
+          <b>C</b> kamera · <b>Z X V</b> etrafa bak · <b>F</b> vitrin · <b>R</b> yola dön · <b>N</b> ses · <b>T</b> radyo · <b>Esc</b> menü
         </div>
         <div class="credits"></div>
       </div>
@@ -137,7 +138,7 @@
 
       <section data-screen="controls" class="panel" aria-labelledby="controls-title" hidden>
         <h1 id="controls-title">Kontroller</h1>
-        <p class="touch-help">Solda direksiyon, sağda gaz ve fren. Dururken fren geri gider. Virajda arkayı kaydırmak için el frenine kısa bas. Takılırsan “Yola dön”e bas.</p>
+        <p class="touch-help">Solda direksiyon, sağda gaz ve fren. Dururken fren geri gider. Virajda arkayı kaydırmak için el frenine kısa bas. Takılırsan “Yola dön”e bas. “Radyo”ya her basışta tür değişir: caz, türkü, rock, klasik, kapalı.</p>
         <dl id="keys">
           <dt>W A S D / oklar</dt><dd>Sür, fren, geri</dd>
           <dt>Space</dt><dd>El freni</dd>
@@ -149,6 +150,7 @@
           <dt>F</dt><dd>Vitrin</dd>
           <dt>1 - 7</dt><dd>Araba (serbest sürüşte)</dd>
           <dt>N</dt><dd>Ses</dd>
+          <dt>T</dt><dd>Radyo: caz, türkü, rock, klasik, kapalı</dd>
           <dt>Esc / P</dt><dd>Menü</dd>
         </dl>
         <button class="back" type="button">Geri</button>

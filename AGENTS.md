@@ -45,6 +45,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 - Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
 - Yol modu sakin bir sürüştür: süre baskısı ve ceza yok. Karşıdan gelen affeder, selektör yapar, `SCARE` saniye kala frenle kenara çekilir; yine de üstüne sürersen çarpar.
 - Sinyal kendiliğinden yanar, tuşu yoktur ve yarışta kapalıdır.
+- Radyo yarışta kapalı başlar; yolda ve serbestte son seçilen tür açılır. Zangırdayınca kesilip cızırdaması ve taklada başka türe kayması bilerek.
 - İneklerin çarpışması yoktur, kenara sıçrarlar: yarışın fiziği değişmesin diye.
 
 ## Mimari
@@ -80,6 +81,7 @@ Hatada sıra şudur; yeni bir parça eklerken hangisine girdiğine karar ver:
 | --- | --- |
 | Süs: duman, çevre, sinyal | `safe()` ile sarılıdır. Yalnız o parça atlanır, 30 kare düzelmezse kapanır |
 | Ses | `AudioEngine` kendisi yakalar: açılamazsa 3 dokunuş dener, çöken motor sesini yeniden kurar, olmazsa oyun sessiz sürer. Ayarlardan kapatıp açmak yeniden dener |
+| Radyo kanalı | `Radio` 9 s bekler, yedeğe geçer, sonra rehberde arar; o da olmazsa radyo kapanır, oyuncuya bir kez söylenir |
 | Kayıt (ayar, rekor) | `storage.ts`: oyun varsayılanla sürer, yazılamıyorsa oyuncuya bir kez söylenir |
 | Bir model | 3 kez denenir, sonra oyun o araba olmadan açılır (`models` içinde yeri `null`). Trafikte yerine başka araba gelir |
 | Fizik, yarış, çizim | `guardedFrame`: tek kare geçilir; 3 kare sürerse (araba sayıları NaN ise hemen) `leaveDrive()` ana menüye döner; menüde de sürerse ya da Rapier çöktüyse `stopGame()` hata ekranını açar |
@@ -133,12 +135,13 @@ Kısa haber için `showNotice()` var. Ekran kartında üretilip bir daha çizilm
 | `src/audio/AudioEngine.ts` | Ses bağlamı, ana kazanç, dinleyici, en yakın 3 rakibin sesi |
 | `src/audio/EngineVoice.ts`, `engine-worklet.js`, `engineProfiles.ts` | Tek motor sesi; sentezleyici; araba başına ses ayarı |
 | `src/audio/Effects.ts` | Lastik, yol, rüzgâr, çim, zangırdama, çarpma, geri sayım, bitiş melodisi |
+| `src/audio/Radio.ts` | Araba radyosu: kanal listesi (`GENRES`), yedeğe geçiş, cızırtı ve takla. Cızırtının sesi `AudioEngine.setHiss` |
 | `src/audio/SoundPanel.ts`, `offlineVerify.ts` | Yalnız geliştirmede: `?sounds` paneli ve ses denetimi |
 | `public/models/<kimlik>/<kimlik>.glb` | Araba modelleri |
 
 ### Tarayıcıda saklananlar
 
-- `anadol-drive.settings`: araba (listedeki **sırası**), mod, tur, zorluk, yol uzunluğu, vites, kamera; renk ve sticker (araba **kimliğine** göre).
+- `anadol-drive.settings`: araba (listedeki **sırası**), mod, tur, zorluk, yol uzunluğu, vites, kamera, radyo türü; renk ve sticker (araba **kimliğine** göre).
 - `anadol-drive.sound`: ses açık mı.
 - `anadol-drive.log`: günlük, düz yazı; önceki açılışların sonu da içindedir (en çok ~24 bin karakter).
 - `anadol-drive.records`: araba **kimliği** başına yarıştaki en iyi tur (s). Tur biter bitmez yazılır. Serbest sürüşte ve yolda tur tutulmaz.
@@ -195,13 +198,23 @@ Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yenide
 
 Araba geride kalınca silinmez, ileride yeni renkle yola konur. Rampalar bu modda `World.showRamps(false)` ile hem görüntüden hem çarpışmadan kalkar; mod bitince `clearRace()` geri koyar.
 
+### Radyo
+
+Kanallar `src/audio/Radio.ts` içinde `GENRES`'te. Kanal eklerken:
+
+- Adres `https` olmalı ve kanalın kendi yayını olmalı; MP3 ya da AAC düz yayın her tarayıcıda çalar, `m3u8` Firefox'ta çalmaz.
+- Tarayıcıda aç, gerçekten çaldığını gör. Her türde en az bir düz yayın kalsın.
+- Oyun ticari olacaksa önce kanallardan izin ve yayın haklarına bak.
+
+Yayını Web Audio'ya bağlama (`createMediaElementSource`): izin vermeyen kanal (CORS) sessiz kalır, iOS'ta `m3u8` de susar. iOS `volume` yazmayı da yok sayar ve değeri kısa süre doğruymuş gibi gösterir; `volumeWorks` bunu `playing` olayında ölçer, kesikler orada `muted` ile yapılır. Yayın yalnız `radio.allow(true)` iken çalar (sürüş var, ses açık, sekme önde); menü açılınca bağlantı da kapanır.
+
 ### Pisti değiştirmek
 
 `CONTROL_POINTS` değişince korkuluk, bordür, viraj tabelaları ve arazi kendiliğinden uyar. Metreyle verilen yerler uymaz: start çizgisi, yol modunun varışı, ana düzlükteki rampa ve kavak sırası (`World.ts`), sürüler (`HERDS`). Arka düzlük `(0, 300)` noktasından bulunur.
 
 ### Ses
 
-`npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Ses dosyası ekleme, bütün sesler sentezlenir.
+`npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Ses dosyası ekleme, radyo yayını dışında bütün sesler sentezlenir.
 
 Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, limitleyici, yumuşak kırpma. Seviyeleri yükseltirsen tepe 1'i geçmesin; yankının payı `ROOM`, hırıltı `RASP`.
 

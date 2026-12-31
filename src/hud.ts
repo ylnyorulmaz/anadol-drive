@@ -24,6 +24,7 @@ export interface HudActions {
   car: (index: number) => void;
   toggleGearbox: () => void;
   toggleSound: () => void;
+  radio: () => void;
   pause: () => void;
   reset: () => void;
 }
@@ -57,6 +58,7 @@ export class Hud {
     });
     on(this.gearbox, actions.toggleGearbox);
     on($('#sound'), actions.toggleSound);
+    on($('#radio'), actions.radio);
     on($('#pause'), actions.pause);
     on($('#reset'), actions.reset);
   }
@@ -106,6 +108,13 @@ export class Hud {
 
   setSound(on: boolean) {
     $('#sound').setAttribute('aria-pressed', String(on));
+  }
+
+  /** Radyo düğmesi: üstte tür, altta kanalın adı */
+  setRadio(genre: string | null, detail: string) {
+    $('#radio').setAttribute('aria-pressed', String(genre !== null));
+    text($('#radio b'), genre ?? 'Radyo');
+    text($('#radio small'), detail);
   }
 
   setShowcase(on: boolean) {

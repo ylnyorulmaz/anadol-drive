@@ -24,6 +24,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
 | Telefon | `src/touch.ts` | `src/style.css` içinde `.touch` |
 | Pist, çevre | `src/world/track.ts`, `src/world/World.ts` | `src/world/nature/` |
 | Ses | `src/audio/engineProfiles.ts`, `src/audio/Effects.ts` başı | `src/audio/engine-worklet.js` |
+| Radyo | AGENTS.md "Radyo", `src/audio/Radio.ts` | `src/main.ts` içinde `turnRadio`, `allowRadio` |
 | Hata, günlük | AGENTS.md "Günlük ve hatalar", `src/log.ts` | `src/safe.ts`, `src/main.ts` içinde `guardedFrame` |
 | Kare hızı | `src/main.ts` içinde `frame` ve `adaptResolution` | `DESKTOP` / `MOBILE` sınırları |
 
