@@ -484,5 +484,123 @@ const napoliSprint: CarConfig = {
   },
 };
 
-/** Sıra, ekrandaki düğmelerin ve 1-6 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
-export const carsConfig: CarConfig[] = [bozkir66, atmacaSlx, poyrazCup, haciaga131, bavyera16v, napoliSprint];
+/**
+ * Yük kamyoneti: ağır, yavaş, yumuşak yaylı; boş kasayla arkadan itiş. Gerçek veriler (1964 modeli, auta5p.eu):
+ * 1221 cc OHV, 47 PS @ 4500, 87 Nm @ 3000, 4 ileri, ayna-mahruti 5.25, 1015 kg, 105 km/h;
+ * 4485 x 1700 x 1780 mm, dingil 2685, iz 1250 / 1320 mm. Tahmin: tork eğrisinin biçimi, ağırlık dağılımı,
+ * lastik, yay, zangırdama ve takla eşikleri. Modelin dingil mesafesi 2,82 m (gerçeği 2,685).
+ * Hava direnci, son hız 105 km/h olsun diye ayarlandı. Kütleye sürücü ve yakıt eklendi.
+ */
+const yukcu67: CarConfig = {
+  id: 'yukcu-67',
+  name: 'Yükçü 67',
+  blurb: 'Ağır, yavaş, yumuşak. Yük taşır, yarışmaz.',
+  modelPath: 'models/yukcu-67/yukcu-67.glb',
+  drivetrain: 'RWD',
+  credit: {
+    text: 'Yükçü 67 modeli: grupogreen (CC-BY), değiştirildi',
+    url: 'https://sketchfab.com/3d-models/a7b9bd066b544e2885eda958fe8be4bd',
+  },
+  model: {
+    forward: '+z',
+    length: 4.485,
+    glassMaterials: /^glass$/,
+    paint: { materials: /^paint_body/i, factory: 0x4f7480 },
+    stickers: { door: { z: 0.18, y: 1.05, r: 0.2 }, roofZ: 0.12, hoodZ: 1.3, sillY: 0.69 },
+    lamps: { head: [0.655, 0.8, 1.99], front: [0.697, 0.53, 1.95], rear: [0.688, 0.564, -2.34] },
+  },
+
+  mass: 1100,
+  comHeight: 0.62,
+  comForward: 0.085,
+  inertia: { x: 2200, y: 2150, z: 620 },
+  colliders: [
+    { center: [0, 0.78, -0.17], half: [0.9, 0.44, 2.24] },
+    { center: [0, 1.5, 0.28], half: [0.74, 0.29, 0.5] },
+    { center: [0, 1.66, -1.26], half: [0.86, 0.44, 1.04] },
+  ],
+  suspension: { restLength: 0.34, travel: 0.26, stiffness: 26, compression: 2, relaxation: 2.6, maxForce: 16000, bodyRoll: 0.95 },
+  tyres: {
+    gripFront: 0.9, gripRear: 0.84, corneringFront: 30000, corneringRear: 26000,
+    grassGrip: 0.55, handbrakeGrip: 0.5, powerSlide: 0.6,
+  },
+  engine: {
+    torque: [[800, 56], [1500, 71], [2200, 80], [3000, 85], [3800, 82], [4500, 74], [5000, 63], [5400, 48]],
+    idle: 800, launch: 2200, limit: 5200, friction: 22,
+  },
+  gearbox: { ratios: [4.27, 2.43, 1.43, 1], reverse: 3.9, final: 5.25, efficiency: 0.9, shiftTime: 0.45, maxReverseSpeed: 7 },
+  brakes: { force: 7200, biasFront: 0.6, handbrake: 5400 },
+  resistance: { drag: 0.96, rolling: 160, grass: 950 },
+  steering: { maxAngle: 0.6, turnRate: 3.4, returnRate: 5.2, parkingRate: 0.3, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 8 },
+  shake: { from: 85, full: 108 },
+  rollover: { from: 70, minG: 0.48, hardG: 0.72, lift: 2.2 },
+  trip: { from: 8, time: 0.12, force: 3.2 },
+  cameras: {
+    chase: { distance: 6.2, height: 2.5 },
+    hood: { eye: [0, 1.37, 0.95], look: [0, 1.15, 12], fov: 66 },
+    cockpit: { eye: [0.381, 1.389, 0.049], look: [0.35, 1.2, 8], fov: 72 },
+  },
+};
+
+/**
+ * Bozkır 66'nın kasalı kardeşi: P2 kamyoneti (1971'de seri üretim, 1300 cc benzinli; tr.wikipedia.org/wiki/Anadol).
+ * Tahmin: kütle, ağırlık dağılımı, tork eğrisi (A1 1300'ün 65 bg'ı ölçü alındı), vites oranları (Bozkır 66 ile aynı),
+ * son hız (~140 km/h) ve modelin uzunluğu 4,45 m (dingil mesafesi 2,565 m'ye oranlanarak).
+ * Model tek parça ve dokulu: gövde boyası dokuda kırmızı maske, camlar dokuya boyanmış (`paintedGlass`).
+ */
+const bozkir71: CarConfig = {
+  id: 'bozkir-71',
+  name: 'Bozkır 71',
+  blurb: 'Bozkır 66’nın kasalısı: yumuşak, ağır, yük taşır.',
+  modelPath: 'models/bozkir-71/bozkir-71.glb',
+  drivetrain: 'RWD',
+  model: {
+    forward: '+z',
+    length: 4.45,
+    paint: { materials: /^paint_body/i, factory: 0x1f3d5e, keyed: true, lampBox: { min: [0.6, 0.44, 1.76], max: [0.73, 0.56, 1.93] } },
+    stickers: { door: { z: -0.08, y: 0.7, r: 0.19 }, roofZ: -0.08, hoodZ: 1.22, sillY: 0.43 },
+    lamps: { head: [0.535, 0.688, 1.9], front: [0.674, 0.49, 1.852], rear: [0.71, 0.575, -2.449] },
+    paintedGlass: {
+      textureSize: 2048,
+      polygons: [
+        [[367, 1978], [281, 1959], [271, 1952], [269, 1948], [262, 1805], [268, 1780], [276, 1766], [270, 1700], [273, 1689], [283, 1681], [367, 1648], [373, 1648], [376, 1649], [379, 1658], [380, 1699], [387, 1738]], // on cam
+        [[1048, 1132], [1040, 1136], [1039, 1142], [1051, 1314], [1053, 1373], [1055, 1378], [1058, 1379], [1125, 1328], [1129, 1322], [1129, 1315], [1118, 1134], [1115, 1130], [1109, 1128], [1056, 1131]], // sol yan cam
+        [[504, 1233], [558, 1192], [564, 1188], [571, 1188], [615, 1204], [743, 1243], [747, 1247], [747, 1253], [731, 1314], [725, 1321], [718, 1321], [657, 1294], [551, 1258], [524, 1251]], // sag yan cam
+        [[1377, 1020], [1381, 1020], [1387, 1010], [1388, 781], [1382, 775], [1365, 774], [1324, 774], [1317, 776], [1314, 780], [1313, 1013], [1316, 1018], [1322, 1020], [1370, 1020]], // arka cam
+      ],
+    },
+  },
+
+  mass: 1050,
+  comHeight: 0.55,
+  comForward: 0.06,
+  inertia: { x: 1500, y: 1600, z: 420 },
+  colliders: [
+    { center: [0, 0.72, -0.22], half: [0.85, 0.43, 2.23] },
+    { center: [0, 1.35, 0.01], half: [0.7, 0.2, 0.54] },
+  ],
+  suspension: { restLength: 0.3, travel: 0.22, stiffness: 25, compression: 1.9, relaxation: 2.5, maxForce: 15000, bodyRoll: 0.9 },
+  tyres: {
+    gripFront: 0.92, gripRear: 0.88, corneringFront: 30000, corneringRear: 28000,
+    grassGrip: 0.55, handbrakeGrip: 0.5, powerSlide: 0.55,
+  },
+  engine: {
+    torque: [[800, 76], [1500, 100], [2700, 112], [3500, 109], [4200, 102], [4800, 93], [5200, 88], [5800, 72]],
+    idle: 850, launch: 2500, limit: 5800, friction: 28,
+  },
+  gearbox: { ratios: [3.54, 2.39, 1.41, 1], reverse: 3.96, final: 4.3, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
+  brakes: { force: 7200, biasFront: 0.62, handbrake: 5200 },
+  resistance: { drag: 0.6, rolling: 140, grass: 900 },
+  steering: { maxAngle: 0.58, turnRate: 3.6, returnRate: 5.5, parkingRate: 0.35, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
+  shake: { from: 115, full: 145 },
+  rollover: { from: 85, minG: 0.5, hardG: 0.75, lift: 2 },
+  trip: { from: 8.5, time: 0.12, force: 3 },
+  cameras: {
+    chase: { distance: 5.6, height: 2.0 },
+    hood: { eye: [0, 1.2, 0.95], look: [0, 0.95, 12], fov: 66 },
+    cockpit: { eye: [0.324, 1.303, -0.216], look: [0.3, 1.1, 8], fov: 72 },
+  },
+};
+
+/** Sıra, ekrandaki düğmelerin ve 1-8 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
+export const carsConfig: CarConfig[] = [bozkir66, atmacaSlx, poyrazCup, haciaga131, bavyera16v, napoliSprint, yukcu67, bozkir71];
