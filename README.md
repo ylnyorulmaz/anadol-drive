@@ -8,7 +8,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 
 ## Oyunda ne var
 
-- **Yedi araba.** Rakipler de seçtiğin arabayla yarışır.
+- **Sekiz araba.** Rakipler de seçtiğin arabayla yarışır.
 - **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın.
 - **Trafikli yol.** Sakin sürüş: sağ şeritte yavaş arabalar, sol şeritte karşıdan gelenler. Boşluk bulunca sollarsın. Karşı şeritte kalırsan gelen önce selektör yapar, sonra fren yapıp kenara çekilir. Varış 1,6, 4 ya da 6,5 km ileride; sonunda süren, solladığın ve çarptığın araba sayısı çıkar. Bu modda rampalar kalkar.
 - **Serbest sürüş.** Boş pist.
@@ -31,6 +31,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | 5 | Bavyera 16V | 197 bg, 1260 kg | Arkadan itiş | 5 | ~235 km/h | 185 km/h |
 | 6 | Napoli Sprint | 104 bg, 1010 kg | Arkadan itiş | 5 | ~180 km/h | 135 km/h |
 | 7 | Yükçü 67 | 47 bg, 1100 kg | Arkadan itiş | 4 | ~105 km/h | 85 km/h |
+| 8 | Bozkır 71 | 64 bg, 1050 kg | Arkadan itiş | 4 | ~140 km/h | 115 km/h |
 
 ## Kontroller
 
@@ -45,7 +46,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | Z / X / V | Basılı tut: arabaya soldan, sağdan, önden bak (kaput ve kokpitte sola, sağa, arkaya) |
 | Fare | Sürükleyince etrafa bak, tekerlekle yakınlaş |
 | F | Vitrin: kamera arabanın çevresinde döner |
-| 1 - 7 | Araba değiştir (yalnız serbest sürüşte) |
+| 1 - 8 | Araba değiştir (yalnız serbest sürüşte) |
 | N | Ses aç / kapat |
 | T | Radyo: caz, türkü, rock, klasik, kapalı |
 | Esc / P | Menü |
@@ -144,5 +145,7 @@ Dosyaların tamamı, kodun kuralları ve yeni araba ekleme adımları [AGENTS.md
   Değiştirildi: dosyadaki ikinci araba, motor, yarış numaraları, armalar ve plaka yazısı kaldırıldı, tek renge boyandı, direksiyon ve stoplar ayrıldı, üçgen sayısı ve dokular azaltıldı.
 - Yükçü 67: Škoda 1202 pick-up 1967 by grupogreen, CC-BY 4.0: https://sketchfab.com/3d-models/skoda1202pick-up1967-a7b9bd066b544e2885eda958fe8be4bd
   Değiştirildi: tek parça, dokusuz model yaklaşık 934 bin üçgenden 49 bin üçgene indirildi; tekerlekler, camlar, stop lambaları, sinyaller, tamponlar, ızgara, branda ve alt gövde ayrıldı; boya, cam ve stop malzemeleri eklendi; kabin içi (arka duvar, torpido, bank, direksiyon simidi) eklendi.
+- Bozkır 71: Anadol P2 kamyoneti modeli; dosyada başlık, yazar ya da lisans bilgisi yoktu, kaynağı belirtilmedi.
+  Değiştirildi: tekerlekler ayrıldı, gövde boyası dokuda maskeye çevrildi, camlar dokuya gömüldü, kabin içi ve stop lambaları eklendi.
 - Bozkır 66: Anadol A1 (1966) modeli, zip içinde lisans bilgisi yoktu.
   Değiştirildi: arma ve bagaj yazısı kaldırıldı, plakalara oyundaki ad yazıldı.

@@ -220,7 +220,8 @@ export class CarModel {
       }
     });
     model.traverse((o) => {
-      if (o instanceof Mesh && /tail_lens/i.test(o.name)) this.brakeLamp = o.material as MeshStandardMaterial;
+      // Boyalı camda stop lambasının cam katmanı da `tail_lens` adını taşır; onu stop sayma, yoksa cam kırmızı yanar.
+      if (o instanceof Mesh && /tail_lens/i.test(o.name) && o.material !== this.tintedGlass) this.brakeLamp = o.material as MeshStandardMaterial;
     });
     if (this.brakeLamp) this.brakeLamp.emissive.set(0xff1408);
   }

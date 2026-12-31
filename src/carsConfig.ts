@@ -542,5 +542,67 @@ const yukcu67: CarConfig = {
   },
 };
 
-/** Sıra, ekrandaki düğmelerin ve 1-7 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
-export const carsConfig: CarConfig[] = [bozkir66, atmacaSlx, poyrazCup, haciaga131, bavyera16v, napoliSprint, yukcu67];
+/**
+ * Bozkır 66'nın kasalı kardeşi: P2 kamyoneti (1971'de seri üretim, 1300 cc benzinli; tr.wikipedia.org/wiki/Anadol).
+ * Tahmin: kütle, ağırlık dağılımı, tork eğrisi (A1 1300'ün 65 bg'ı ölçü alındı), vites oranları (Bozkır 66 ile aynı),
+ * son hız (~140 km/h) ve modelin uzunluğu 4,45 m (dingil mesafesi 2,565 m'ye oranlanarak).
+ * Model tek parça ve dokulu: gövde boyası dokuda kırmızı maske, camlar dokuya boyanmış (`paintedGlass`).
+ */
+const bozkir71: CarConfig = {
+  id: 'bozkir-71',
+  name: 'Bozkır 71',
+  blurb: 'Bozkır 66’nın kasalısı: yumuşak, ağır, yük taşır.',
+  modelPath: 'models/bozkir-71/bozkir-71.glb',
+  drivetrain: 'RWD',
+  model: {
+    forward: '+z',
+    length: 4.45,
+    paint: { materials: /^paint_body/i, factory: 0x1f3d5e, keyed: true, lampBox: { min: [0.6, 0.44, 1.76], max: [0.73, 0.56, 1.93] } },
+    stickers: { door: { z: -0.08, y: 0.7, r: 0.19 }, roofZ: -0.08, hoodZ: 1.22, sillY: 0.43 },
+    lamps: { head: [0.535, 0.688, 1.9], front: [0.674, 0.49, 1.852], rear: [0.71, 0.575, -2.449] },
+    paintedGlass: {
+      textureSize: 2048,
+      polygons: [
+        [[367, 1978], [281, 1959], [271, 1952], [269, 1948], [262, 1805], [268, 1780], [276, 1766], [270, 1700], [273, 1689], [283, 1681], [367, 1648], [373, 1648], [376, 1649], [379, 1658], [380, 1699], [387, 1738]], // on cam
+        [[877, 12], [887, 9], [917, 25], [946, 9], [990, 31], [963, 53], [932, 59], [880, 38]], // on camin ortasi, dokuda ayri parca
+        [[1167, 86], [1203, 86], [1195, 126]], // on camin ust ortasi, dokuda ayri parca
+        [[1048, 1132], [1040, 1136], [1039, 1142], [1051, 1314], [1053, 1373], [1055, 1378], [1058, 1379], [1125, 1328], [1129, 1322], [1129, 1315], [1118, 1134], [1115, 1130], [1109, 1128], [1056, 1131]], // sol yan cam
+        [[504, 1233], [558, 1192], [564, 1188], [571, 1188], [615, 1204], [743, 1243], [747, 1247], [747, 1253], [731, 1314], [725, 1321], [718, 1321], [657, 1294], [551, 1258], [524, 1251]], // sag yan cam
+        [[1377, 1020], [1381, 1020], [1387, 1010], [1388, 781], [1382, 775], [1365, 774], [1324, 774], [1317, 776], [1314, 780], [1313, 1013], [1316, 1018], [1322, 1020], [1370, 1020]], // arka cam
+      ],
+    },
+  },
+
+  mass: 1050,
+  comHeight: 0.55,
+  comForward: 0.06,
+  inertia: { x: 1500, y: 1600, z: 420 },
+  colliders: [
+    { center: [0, 0.72, -0.22], half: [0.85, 0.43, 2.23] },
+    { center: [0, 1.35, 0.01], half: [0.7, 0.2, 0.54] },
+  ],
+  suspension: { restLength: 0.3, travel: 0.22, stiffness: 25, compression: 1.9, relaxation: 2.5, maxForce: 15000, bodyRoll: 0.9 },
+  tyres: {
+    gripFront: 0.92, gripRear: 0.88, corneringFront: 30000, corneringRear: 28000,
+    grassGrip: 0.55, handbrakeGrip: 0.5, powerSlide: 0.55,
+  },
+  engine: {
+    torque: [[800, 76], [1500, 100], [2700, 112], [3500, 109], [4200, 102], [4800, 93], [5200, 88], [5800, 72]],
+    idle: 850, launch: 2500, limit: 5800, friction: 28,
+  },
+  gearbox: { ratios: [3.54, 2.39, 1.41, 1], reverse: 3.96, final: 4.3, efficiency: 0.9, shiftTime: 0.38, maxReverseSpeed: 8 },
+  brakes: { force: 7200, biasFront: 0.62, handbrake: 5200 },
+  resistance: { drag: 0.6, rolling: 140, grass: 900 },
+  steering: { maxAngle: 0.58, turnRate: 3.6, returnRate: 5.5, parkingRate: 0.35, counterSteer: 0.45, maxDriftAngle: 1.2, wheelRatio: 7 },
+  shake: { from: 115, full: 145 },
+  rollover: { from: 85, minG: 0.5, hardG: 0.75, lift: 2 },
+  trip: { from: 8.5, time: 0.12, force: 3 },
+  cameras: {
+    chase: { distance: 5.6, height: 2.0 },
+    hood: { eye: [0, 1.2, 0.95], look: [0, 0.95, 12], fov: 66 },
+    cockpit: { eye: [0.324, 1.303, -0.216], look: [0.3, 1.1, 8], fov: 72 },
+  },
+};
+
+/** Sıra, ekrandaki düğmelerin ve 1-8 tuşlarının sırasıdır. Yeni araç eklemek için listeye ekle. */
+export const carsConfig: CarConfig[] = [bozkir66, atmacaSlx, poyrazCup, haciaga131, bavyera16v, napoliSprint, yukcu67, bozkir71];

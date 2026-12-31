@@ -42,7 +42,7 @@ Ortak bir bilgiyi buraya kopyalama, AGENTS.md'yi güncelle. Burada yalnız Claud
    await game.verifyAudio()           // motor sesleri; allPass doğru olmalı
    ```
 
-3. Fiziğe dokunduysan yedi arabayı da dene, bir de rakiplerle tam yarış. Tek araba için yapılan ayar ötekileri değiştirmemeli.
+3. Fiziğe dokunduysan sekiz arabayı da dene, bir de rakiplerle tam yarış. Tek araba için yapılan ayar ötekileri değiştirmemeli.
 4. Arayüze dokunduysan klavyeyle gez, dar dik ekran ve kısa yatay ekranda da bak.
 5. Modele, dokuya ya da yazıya dokunduysan gerçek marka adı kalmadığını kontrol et.
 6. `git diff`: istenmeyen dosya, unutulmuş `console.log`, `dist/` yok.

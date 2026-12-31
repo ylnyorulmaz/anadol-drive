@@ -87,7 +87,7 @@ const matrix = new Matrix4(), place = new Vector3(), scale = new Vector3(), turn
 export class Herds {
   readonly mesh: InstancedMesh;
   readonly cows: Cow[] = [];
-  private readonly movers = Array.from({ length: 7 }, () => new Mover());
+  private readonly movers = Array.from({ length: 8 }, () => new Mover());
   private readonly random = rng(1453);
   private readonly neck: InstancedBufferAttribute;
   private readonly move: InstancedBufferAttribute;

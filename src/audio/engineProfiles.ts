@@ -485,8 +485,64 @@ const yukcu67: EngineProfile = {
   outputGain: 0.53,
 };
 
+/**
+ * Bozkır 71 — 1.3 itme çubuklu, tek karbüratör, dört vites; Bozkır 66'nın kasalı kardeşi.
+ * Aynı motor ailesi: biraz daha yüksek devir, biraz daha tok. Tahmin: bütün değerler Bozkır 66'dan uyarlandı, kulakla ayarlanmadı.
+ */
+const bozkir71: EngineProfile = {
+  id: 'bozkir-71',
+  name: 'Bozkır 71',
+  idleRpm: 850,
+  limitRpm: 5800,
+  camOpenRpm: 4400,
+
+  irregularity: 1.0,
+  pulseAttackMs: 1.1,
+  pulseDecayMs: 6.0,
+  combustNoise: 0.15,
+  pulseEdge: 3.1,
+  pulseEdgeMs: 0.85,
+
+  exhaustDelayMs: 11.0,
+  exhaustFeedback: 0.31,
+  exhaustDamping: 0.76,
+  resonances: [
+    { freq: 88, q: 1.5, gain: 0.6 },
+    { freq: 196, q: 1.5, gain: 0.95 },
+    { freq: 430, q: 1.5, gain: 1.05 },
+    { freq: 780, q: 1.2, gain: 0.5 },
+  ],
+  exhaustCutoffMin: 700,
+  exhaustCutoffMax: 1600,
+  saturation: 1.0,
+
+  intakeLevel: 0.58,
+  intakeFreqMin: 235,
+  intakeFreqMax: 600,
+  intakeQ: 1.25,
+
+  valveTick: 0.16,
+  valveFreq: 1450,
+  beltWhir: 0.025,
+  mechHiss: 0.022,
+
+  overrunRumble: 0.65,
+  popRate: 0.05,
+  popIntensity: 0.18,
+
+  firstGearWhine: 0.14,
+  diffWhine: 0.04,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.38,
+  shiftClunkPitch: 0.86,
+
+  outputGain: 0.53,
+};
+
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
   'bozkir-66': bozkir66,
+  'bozkir-71': bozkir71,
   'atmaca-slx': atmacaSlx,
   'poyraz-cup': poyrazCup,
   'haciaga-131': haciaga131,
