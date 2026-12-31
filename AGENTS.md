@@ -37,6 +37,7 @@ Test, lint ve CI yok. Tek otomatik denetim `npm run build`; her değişiklikten 
 Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 
 - İlk dört araba düz yolda 130-155 km/h'te tavan yapar; hava direnci bunun için yüksek yazıldı. Bavyera 16V ve Napoli Sprint bilerek daha hızlıdır.
+- Yükçü 67 ve Bozkır 71 yavaştır, freni ve kalkışı da öyle: güç, vites ve son hız gerçek kamyonetlerin verisinden gelir, kaynakları `carsConfig.ts` yorumlarında. Bozkır 71'in kaynaklarda geçen 63-65 bg'ı brüt güçtür, 54'ü yükseltme.
 - Araba son hızına yaklaşınca zangırdar (`shake`; Bozkır 66'da 105, Hacıağa 131'de 112, Atmaca SLX'te 118 km/h'ten sonra): gövde, direksiyon, görüntü ve ses birlikte.
 - Hidrolik direksiyon hissi yok: dururken ağır, hızlandıkça hafif (`steering.parkingRate`).
 - Sert ve hızlı zikzak takla attırır (`rollover`). Yan yan toprağa ya da bordüre girmek de (`trip`). Tek yöne viraj asfaltta tek başına devirmez.
@@ -173,7 +174,7 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
 | --- | --- |
 | Çok kolay ya da zor takla | `rollover.minG`, `hardG`, `lift`; toprağa girişte `trip.from`, `time`, `force` |
 | Zangırdama az ya da çok | `shake.from`, `shake.full` |
-| Son hız | `resistance.drag`, sonra vites oranları |
+| Son hız | `resistance.drag`, sonra vites oranları. Modelin tekeri gerçeğinden büyükse oranları değil `gearbox.final`'ı büyüt (Napoli Sprint, Yükçü 67) |
 | Arkası çok kayıyor | `tyres.gripRear`, `powerSlide`, `steering.counterSteer` |
 | Topraktaki sarsıntı | `CarPhysics.ts` başındaki `BUMP`, `TUG` |
 
@@ -214,7 +215,7 @@ Yayını Web Audio'ya bağlama (`createMediaElementSource`): izin vermeyen kanal
 
 ### Ses
 
-`npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Ses dosyası ekleme, radyo yayını dışında bütün sesler sentezlenir.
+`npm run dev` ile `?sounds` panelini aç, ayarla, JSON'u kopyala, `engineProfiles.ts` içine yaz. Sonra konsolda `await game.verifyAudio()` çalıştır; `allPass` doğru olmalı. Profildeki `idleRpm` ve `limitRpm`, `carsConfig.ts` içindeki `idle` ve `limit` ile aynı kalmalı. Ses dosyası ekleme, radyo yayını dışında bütün sesler sentezlenir.
 
 Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, limitleyici, yumuşak kırpma. Seviyeleri yükseltirsen tepe 1'i geçmesin; yankının payı `ROOM`, hırıltı `RASP`.
 

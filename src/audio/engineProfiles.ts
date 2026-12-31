@@ -321,19 +321,19 @@ const haciaga131: EngineProfile = {
 
 /**
  * Bavyera 16V — 2.3 litre, 4 silindir 16 supap, her silindire ayrı gaz kelebeği, enjeksiyonlu.
- * Keskin ve metalik: düzenli rölanti, baskın emme sesi, 4800 rpm üstünde açılıp 7250'ye kadar çığlık atan egzoz.
+ * Keskin ve metalik: baskın emme sesi, 4000 rpm üstünde canlanıp (jalopnik.com yol denemesi) 7250'ye kadar çığlık atan egzoz.
  */
 const bavyera16v: EngineProfile = {
   id: 'bavyera-16v',
   name: 'Bavyera 16V',
   idleRpm: 900,
   limitRpm: 7250,
-  camOpenRpm: 4800,
+  camOpenRpm: 4000,
 
-  irregularity: 0.45,
+  irregularity: 0.55,
   pulseAttackMs: 0.5,
   pulseDecayMs: 4.4,
-  combustNoise: 0.32,
+  combustNoise: 0.36,
   pulseEdge: 2.7,
   pulseEdgeMs: 0.46,
 
@@ -347,12 +347,12 @@ const bavyera16v: EngineProfile = {
     { freq: 1420, q: 1.7, gain: 0.8 },
   ],
   exhaustCutoffMin: 950,
-  exhaustCutoffMax: 2800,
+  exhaustCutoffMax: 2950,
   saturation: 1.9,
 
-  intakeLevel: 1.0,
+  intakeLevel: 1.25,
   intakeFreqMin: 420,
-  intakeFreqMax: 1350,
+  intakeFreqMax: 1500,
   intakeQ: 1.55,
 
   valveTick: 0.07,
@@ -376,39 +376,39 @@ const bavyera16v: EngineProfile = {
 
 /**
  * Napoli Sprint — 1.6 çift eksantrik, iki çift boğazlı karbüratör, alüminyum blok.
- * Gazla kabaran karbüratör homurtusu, sıcak ve hırıltılı egzoz, gaz kesince patırtı; altta zincir ve supap sesi.
+ * Gazla kabaran karbüratör homurtusu (dört boğaz), sıcak ve gırtlaktan egzoz, gaz kesince patırtı; altta zincir ve supap sesi.
  */
 const napoliSprint: EngineProfile = {
   id: 'napoli-sprint',
   name: 'Napoli Sprint',
   idleRpm: 850,
   limitRpm: 6600,
-  camOpenRpm: 3700,
+  camOpenRpm: 3300,
 
-  irregularity: 0.95,
+  irregularity: 1.05,
   pulseAttackMs: 0.7,
   pulseDecayMs: 4.9,
   combustNoise: 0.27,
   pulseEdge: 3.1,
   pulseEdgeMs: 0.6,
 
-  exhaustDelayMs: 8.9,
-  exhaustFeedback: 0.36,
+  exhaustDelayMs: 8.4,
+  exhaustFeedback: 0.4,
   exhaustDamping: 0.48,
   resonances: [
-    { freq: 104, q: 1.6, gain: 0.46 },
-    { freq: 262, q: 1.8, gain: 1.05 },
-    { freq: 690, q: 1.85, gain: 1.35 },
-    { freq: 1180, q: 1.6, gain: 0.66 },
+    { freq: 110, q: 1.6, gain: 0.35 },
+    { freq: 340, q: 1.9, gain: 1.4 },
+    { freq: 740, q: 1.8, gain: 1.05 },
+    { freq: 1300, q: 1.6, gain: 0.75 },
   ],
   exhaustCutoffMin: 820,
   exhaustCutoffMax: 2350,
   saturation: 1.6,
 
-  intakeLevel: 1.05,
+  intakeLevel: 1.4,
   intakeFreqMin: 300,
-  intakeFreqMax: 1000,
-  intakeQ: 1.45,
+  intakeFreqMax: 900,
+  intakeQ: 1.6,
 
   valveTick: 0.12,
   valveFreq: 1700,
@@ -426,52 +426,53 @@ const napoliSprint: EngineProfile = {
   shiftClunkGain: 0.38,
   shiftClunkPitch: 0.98,
 
-  outputGain: 0.49,
+  outputGain: 0.43,
 };
 
 /**
- * Yükçü 67 — 1.2 itme çubuklu, tek karbüratör, dört vites; yük aracı.
- * Bozkır 66'nın motoruna akraba ama daha erken yorulan, daha tok ve daha kısık: uzun egzoz, dolgun alt ton,
- * belirgin supap tıkırtısı ve karbüratör emişi. Tahmin: bütün değerler Bozkır 66'dan uyarlandı, kulakla ayarlanmadı.
+ * Yükçü 67 — 1.2 itme çubuklu, uzun kurslu (72 x 75 mm), düşük sıkıştırmalı (7.5), tek karbüratör; yük aracı.
+ * Tembel ve kaba: 4500'de biten güç, yumuşak ama uzun patlama, uzun egzoz, bugüne göre gürültülü motor (auta5p.eu yol
+ * denemesi) ve belirgin supap tıkırtısı. Gerçek veri: ölçüler, sıkıştırma, güç devri. Ses rengi tahmin; ölçümle
+ * ayarlandı, kulakla değil.
  */
 const yukcu67: EngineProfile = {
   id: 'yukcu-67',
   name: 'Yükçü 67',
   idleRpm: 800,
   limitRpm: 5200,
-  camOpenRpm: 3800,
+  camOpenRpm: 3400,
 
-  irregularity: 1.1,
-  pulseAttackMs: 1.25,
-  pulseDecayMs: 6.6,
-  combustNoise: 0.12,
-  pulseEdge: 3.0,
-  pulseEdgeMs: 0.9,
+  irregularity: 1.25,
+  pulseAttackMs: 1.3,
+  pulseDecayMs: 7.2,
+  combustNoise: 0.17,
+  pulseEdge: 3.3,
+  pulseEdgeMs: 1.0,
 
-  exhaustDelayMs: 12.5,
-  exhaustFeedback: 0.28,
-  exhaustDamping: 0.82,
+  exhaustDelayMs: 12.8,
+  exhaustFeedback: 0.3,
+  exhaustDamping: 0.74,
   resonances: [
-    { freq: 78, q: 1.45, gain: 0.65 },
-    { freq: 170, q: 1.5, gain: 1.0 },
-    { freq: 380, q: 1.45, gain: 1.0 },
-    { freq: 700, q: 1.15, gain: 0.45 },
+    { freq: 74, q: 1.4, gain: 0.45 },
+    { freq: 155, q: 1.5, gain: 0.95 },
+    { freq: 340, q: 1.6, gain: 1.3 },
+    { freq: 640, q: 1.3, gain: 0.8 },
   ],
-  exhaustCutoffMin: 620,
-  exhaustCutoffMax: 1400,
-  saturation: 0.9,
+  exhaustCutoffMin: 640,
+  exhaustCutoffMax: 1450,
+  saturation: 1.15,
 
-  intakeLevel: 0.6,
-  intakeFreqMin: 210,
-  intakeFreqMax: 520,
+  intakeLevel: 0.7,
+  intakeFreqMin: 190,
+  intakeFreqMax: 460,
   intakeQ: 1.2,
 
-  valveTick: 0.18,
-  valveFreq: 1400,
+  valveTick: 0.28,
+  valveFreq: 1300,
   beltWhir: 0.03,
   mechHiss: 0.02,
 
-  overrunRumble: 0.7,
+  overrunRumble: 0.85,
   popRate: 0.03,
   popIntensity: 0.14,
 
@@ -482,53 +483,55 @@ const yukcu67: EngineProfile = {
   shiftClunkGain: 0.42,
   shiftClunkPitch: 0.8,
 
-  outputGain: 0.53,
+  outputGain: 0.5,
 };
 
 /**
- * Bozkır 71 — 1.3 itme çubuklu, tek karbüratör, dört vites; Bozkır 66'nın kasalı kardeşi.
- * Aynı motor ailesi: biraz daha yüksek devir, biraz daha tok. Tahmin: bütün değerler Bozkır 66'dan uyarlandı, kulakla ayarlanmadı.
+ * Bozkır 71 — 1.3 itme çubuklu, kısa kurslu (81 x 63 mm), tek karbüratör; Bozkır 66'nın kasalı kardeşi.
+ * Aynı motor ailesi, 1.2'den daha istekli: güç 5500'de gelir, o yüzden daha açık ve hırıltılı; rölantisi 700'de, ağır
+ * ağır sallanır. Gerçek veri: ölçüler, güç devri, rölanti, en yüksek devir (5580). Ses rengi tahmin; ölçümle
+ * ayarlandı, kulakla değil.
  */
 const bozkir71: EngineProfile = {
   id: 'bozkir-71',
   name: 'Bozkır 71',
-  idleRpm: 850,
-  limitRpm: 5800,
-  camOpenRpm: 4400,
+  idleRpm: 700,
+  limitRpm: 5600,
+  camOpenRpm: 3600,
 
-  irregularity: 1.0,
-  pulseAttackMs: 1.1,
-  pulseDecayMs: 6.0,
-  combustNoise: 0.15,
-  pulseEdge: 3.1,
-  pulseEdgeMs: 0.85,
+  irregularity: 1.15,
+  pulseAttackMs: 0.95,
+  pulseDecayMs: 5.4,
+  combustNoise: 0.21,
+  pulseEdge: 3.3,
+  pulseEdgeMs: 0.7,
 
-  exhaustDelayMs: 11.0,
-  exhaustFeedback: 0.31,
-  exhaustDamping: 0.76,
+  exhaustDelayMs: 10.2,
+  exhaustFeedback: 0.36,
+  exhaustDamping: 0.62,
   resonances: [
-    { freq: 88, q: 1.5, gain: 0.6 },
-    { freq: 196, q: 1.5, gain: 0.95 },
-    { freq: 430, q: 1.5, gain: 1.05 },
-    { freq: 780, q: 1.2, gain: 0.5 },
+    { freq: 94, q: 1.5, gain: 0.5 },
+    { freq: 215, q: 1.6, gain: 0.85 },
+    { freq: 500, q: 1.7, gain: 1.35 },
+    { freq: 880, q: 1.4, gain: 0.75 },
   ],
-  exhaustCutoffMin: 700,
-  exhaustCutoffMax: 1600,
-  saturation: 1.0,
+  exhaustCutoffMin: 780,
+  exhaustCutoffMax: 1900,
+  saturation: 1.3,
 
-  intakeLevel: 0.58,
-  intakeFreqMin: 235,
-  intakeFreqMax: 600,
+  intakeLevel: 0.72,
+  intakeFreqMin: 260,
+  intakeFreqMax: 700,
   intakeQ: 1.25,
 
-  valveTick: 0.16,
-  valveFreq: 1450,
+  valveTick: 0.2,
+  valveFreq: 1600,
   beltWhir: 0.025,
   mechHiss: 0.022,
 
-  overrunRumble: 0.65,
-  popRate: 0.05,
-  popIntensity: 0.18,
+  overrunRumble: 0.75,
+  popRate: 0.1,
+  popIntensity: 0.24,
 
   firstGearWhine: 0.14,
   diffWhine: 0.04,
@@ -537,7 +540,7 @@ const bozkir71: EngineProfile = {
   shiftClunkGain: 0.38,
   shiftClunkPitch: 0.86,
 
-  outputGain: 0.53,
+  outputGain: 0.52,
 };
 
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
