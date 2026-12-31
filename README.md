@@ -4,7 +4,7 @@ Tarayıcıda oynanan klasik araba yarışı ve yol sürüşü. Eski arabalar zan
 
 **Oyna:** https://ylnyorulmaz.com/anadol-drive/
 
-Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokular ve bütün sesler kodla üretilir, dışarıdan gelen tek şey araba modelleridir.
+Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokular ve oyunun kendi sesleri kodla üretilir. Dışarıdan araba modelleri ve radyo açılırsa kanalın canlı yayını gelir.
 
 ## Oyunda ne var
 
@@ -18,6 +18,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 - **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
 - **Çevre.** Lastik dumanı, toz ve lastik izi (gazı kesmek tek başına iz bırakmaz, fren ve kayma bırakır); çiçekler, böcekler ve arabadan kaçan inekler.
+- **Canlı radyo.** Tek düğme: her basışta caz, türkü, rock, klasik, kapalı. Araba zangırdayınca cızırdar, takla atınca başka türe kayar. Yarış radyo kapalı başlar. İnternet kullanır.
 - **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu.
 - **Kayıtlar.** Oyun takılırsa Ayarlar > Kayıtlar neyin olduğunu gösterir ve kopyalar. Kayıt yalnız o tarayıcıda durur, hiçbir yere gönderilmez.
 
@@ -45,11 +46,25 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | F | Vitrin: kamera arabanın çevresinde döner |
 | 1 - 6 | Araba değiştir (yalnız serbest sürüşte) |
 | N | Ses aç / kapat |
+| T | Radyo: caz, türkü, rock, klasik, kapalı |
 | Esc / P | Menü |
 
 Menüde oklar ya da W A S D gezer, Enter seçer, Esc geri döner.
 
-Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, onların üstünde el freni, yukarıda "Yola dön" ve "Menü". Orada vites hep otomatik başlar.
+Dokunmatik ekranda sürüş tuşları kendiliğinden çıkar: solda direksiyon, sağda gaz ve fren, onların üstünde el freni, yukarıda radyo, "Yola dön" ve "Menü". Orada vites hep otomatik başlar.
+
+## Radyo
+
+| Tür | İlk kanal | Yedek |
+| --- | --- | --- |
+| Caz | Radio Swiss Jazz | Joy Jazz |
+| Türkü | TRT Türkü | TürküRadyo |
+| Rock | JoyTürk Rock | Radio Paradise Rock |
+| Klasik | Borusan Klasik | Radio Swiss Classic |
+
+Kanal 9 saniyede açılmazsa ya da koparsa yedeğe geçer. İkisi de açılmazsa aynı türden bir kanal [Radio Browser](https://www.radio-browser.info/) rehberinde aranır. Oyun kanalın kendi yayınını açar, müziği kaydetmez ve dağıtmaz; kanal da her dinleyicide olduğu gibi IP adresini görür. Radyo kapalıyken hiçbir yere bağlanılmaz.
+
+iPhone sayfaların ses düzeyini değiştirmesine izin vermez: orada radyonun sesi telefonun ses tuşuyla, motorla birlikte ayarlanır.
 
 ## Bilgisayarında çalıştır
 
@@ -105,6 +120,7 @@ Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikle
 | Duman, toz ve iz miktarı | `src/world/TyreEffects.ts` (`DESKTOP`, `MOBILE`) |
 | İnek sürüleri | `src/world/nature/Herds.ts` (`HERDS`) |
 | Motor sesleri | `src/audio/engineProfiles.ts` |
+| Radyo kanalları, sesi, cızırtısı | `src/audio/Radio.ts` (`GENRES`, `LEVEL`, `HISS`, `CUT`) |
 | Lastik, rüzgâr, yol sesi düzeyi | `src/audio/Effects.ts` (dosyanın başı) |
 | Hata olunca ne yapılacağı | `src/main.ts` (`guardedFrame`), `src/safe.ts` |
 | Menü ve gösterge yazıları | `index.html`, `src/menu.ts`, `src/hud.ts` |

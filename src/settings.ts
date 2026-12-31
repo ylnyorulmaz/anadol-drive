@@ -1,3 +1,4 @@
+import { GENRES, type Genre } from './audio/Radio';
 import { DIFFICULTIES, type Difficulty } from './race/Race';
 import { ROUTES, type Route } from './road/Trip';
 import { readJson, writeText } from './storage';
@@ -17,6 +18,8 @@ export interface Settings {
   gearbox: 'auto' | 'manual';
   /** CAMERA_NAMES sırası */
   camera: number;
+  /** Yolda ve serbest sürüşte açılan radyo; yarış hep kapalı başlar. null: kapalı */
+  radio: Genre | null;
   /** Araba kimliği -> seçilen boya; kaydı yoksa fabrika rengi */
   colors: Record<string, number>;
   /** Araba kimliği -> sticker'lar; kaydı yoksa sade */
@@ -34,7 +37,7 @@ export const PAINTS: [string, number][] = [
 ];
 
 const STORAGE_KEY = 'anadol-drive.settings', RECORDS_KEY = 'anadol-drive.records';
-const DEFAULTS: Settings = { car: 0, mode: 'race', laps: 2, difficulty: 'normal', route: 'normal', gearbox: 'auto', camera: 0, colors: {}, stickers: {} };
+const DEFAULTS: Settings = { car: 0, mode: 'race', laps: 2, difficulty: 'normal', route: 'normal', gearbox: 'auto', camera: 0, radio: null, colors: {}, stickers: {} };
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
   const s: Settings & { rivals?: boolean } = { ...DEFAULTS }; // `rivals`: yol modundan önceki kayıtlarda yarış mı, serbest mi
@@ -48,6 +51,7 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
     route: Object.hasOwn(ROUTES, s.route) ? s.route : DEFAULTS.route,
     gearbox: s.gearbox === 'manual' ? 'manual' : 'auto',
     camera: index(s.camera, cameraCount),
+    radio: s.radio && Object.hasOwn(GENRES, s.radio) ? s.radio : null,
     colors: Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, c]) => Number.isInteger(c) && c >= 0 && c <= 0xffffff)),
     stickers: Object.fromEntries(Object.entries(s.stickers ?? {}).filter(([, k]) => STRIPES[k?.stripe] && NUMBERS.includes(k.number))),
   };

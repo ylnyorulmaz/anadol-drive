@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { ACESFilmicToneMapping, Matrix4, PCFShadowMap, PerspectiveCamera, Quaternion, Scene, setConsoleFunction, Vector3, WebGLRenderer } from 'three';
 import './style.css';
 import { AudioEngine } from './audio/AudioEngine';
+import { Radio } from './audio/Radio';
 import { CAMERA_NAMES, CameraRig } from './cameras';
 import { carsConfig } from './carsConfig';
 import { Hud, showError, showNotice } from './hud';
@@ -92,12 +93,25 @@ async function start() {
   step('Çevre kuruldu');
   physics.step(); // ışın sorguları için ilk indeks
 
+  let stopped = false; // hata yüzünden durdu
   const audio = new AudioEngine((on) => {
     hud.setSound(on);
     menu.refresh(); // açılamadıysa ayarlarda yazsın
   });
-  const toggleSound = () => hud.setSound(audio.toggle());
-  const hud = new Hud({ car: (i) => switchCar(i), toggleGearbox, toggleSound, pause: () => pause(), reset: () => tryReset() }, carsConfig.map((c) => c.name));
+  const toggleSound = () => {
+    hud.setSound(audio.toggle());
+    allowRadio();
+  };
+  const radio = new Radio({ hiss: (level) => audio.setHiss(level), show: (genre, detail) => hud.setRadio(genre, detail), notice: showNotice });
+  /** Yayın yalnız sürerken ve ses açıkken çalar */
+  const allowRadio = () => radio.allow(!stopped && audio.enabled && !document.hidden && (menu.screen === null || menu.screen === 'results'));
+  const turnRadio = () => {
+    if (!audio.enabled) return showNotice('Ses kapalı. Radyo için önce sesi aç.', 4);
+    radio.pick(radio.following);
+    settings.radio = radio.playing;
+    saveSettings(settings);
+  };
+  const hud = new Hud({ car: (i) => switchCar(i), toggleGearbox, toggleSound, radio: turnRadio, pause: () => pause(), reset: () => tryReset() }, carsConfig.map((c) => c.name));
   hud.setSound(audio.enabled);
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('sounds')) {
     void import('./audio/SoundPanel').then(({ SoundPanel }) => new SoundPanel((active) => audio.setPanelSolo(active)));
@@ -254,6 +268,7 @@ async function start() {
     }
     car.physics.drivetrain.mode = TouchPad.active ? 'auto' : settings.gearbox; // ekranda vites tuşu yok
     driving = true;
+    radio.pick(settings.mode === 'race' ? null : settings.radio); // yarışta motor ve lastik duyulsun, isteyen açar
     if (settings.mode === 'race') newRace();
     else if (settings.mode === 'road') newTrip();
     else {
@@ -312,6 +327,7 @@ async function start() {
     changed: (screen) => {
       input.release();
       audio.setPaused(screen !== null && screen !== 'results');
+      allowRadio();
       setPreview(screen === 'race' || (screen !== null && screen !== 'results' && !isActive()) ? settings.car : null);
       aimView(); // panelin boyu ekrandan ekrana değişir
       hud.show(driving && preview === null);
@@ -326,6 +342,7 @@ async function start() {
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && menu.screen === null) pause();
+    allowRadio(); // sonuç ekranında menü açılmaz
   });
 
   /** Yarışta ışık yok; yolda ve boş pistte sinyaller, yolda trafiğin farları da */
@@ -354,6 +371,7 @@ async function start() {
     },
     toggleGearbox,
     toggleSound,
+    radio: turnRadio,
     toggleShowcase: () => {
       rig.setShowcase(!rig.showcase);
       refreshView();
@@ -423,6 +441,8 @@ async function start() {
     updateLights();
   }, () => { lights.points.visible = false; });
 
+  const updateRadio = safe('radyo', (dt: number) => radio.update(dt, car.physics.shake, car.physics.upright), () => radio.pick(null));
+
   const flipped = document.querySelector('#flipped') as HTMLElement;
   let flippedFor = 0;
   let last = performance.now(), accumulator = 0;
@@ -468,6 +488,7 @@ async function start() {
     updateSignals(dt, controls.steer);
     if (trip) world.showFinish(trip.left < FINISH_IN_SIGHT);
     audio.update(dt, { car, rivals, race: session(), camera, cameraMode: rig.showcase ? 0 : rig.mode });
+    updateRadio(Math.min(dt, 0.1));
     hud.update(car.physics);
     if (race) {
       const { id } = car.model.cfg, { bestLap } = race.player;
@@ -491,11 +512,12 @@ async function start() {
   };
 
   // --- Bozulan kare. Tek seferlikse geçilir; sürüyorsa sürüş bırakılır; menüde de sürüyorsa oyun durur.
-  let badFrames = 0, gpuLost = false, stopped = false;
+  let badFrames = 0, gpuLost = false;
   const stopGame = (why: string) => {
     stopped = true;
     renderer.setAnimationLoop(null);
     audio.setPaused(true);
+    allowRadio();
     showNotice('');
     showError(why);
   };
@@ -557,7 +579,7 @@ async function start() {
   // Konsoldan inceleme/ayar için (yalnızca `npm run dev`)
   if (import.meta.env.DEV) Object.assign(window, {
     game: {
-      physics, world, sky, nature, rig, renderer, scene, audio, menu, settings, switchCar, newRace,
+      physics, world, sky, nature, rig, renderer, scene, audio, radio, menu, settings, switchCar, newRace,
       verifyAudio: () => import('./audio/offlineVerify').then((m) => m.runOfflineVerification()),
       get car() { return car; }, get race() { return race; }, get trip() { return trip; }, signals, get rivals() { return rivals; },
     },
