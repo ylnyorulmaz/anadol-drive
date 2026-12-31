@@ -429,6 +429,62 @@ const napoliSprint: EngineProfile = {
   outputGain: 0.49,
 };
 
+/**
+ * Yükçü 67 — 1.2 itme çubuklu, tek karbüratör, dört vites; yük aracı.
+ * Bozkır 66'nın motoruna akraba ama daha erken yorulan, daha tok ve daha kısık: uzun egzoz, dolgun alt ton,
+ * belirgin supap tıkırtısı ve karbüratör emişi. Tahmin: bütün değerler Bozkır 66'dan uyarlandı, kulakla ayarlanmadı.
+ */
+const yukcu67: EngineProfile = {
+  id: 'yukcu-67',
+  name: 'Yükçü 67',
+  idleRpm: 800,
+  limitRpm: 5200,
+  camOpenRpm: 3800,
+
+  irregularity: 1.1,
+  pulseAttackMs: 1.25,
+  pulseDecayMs: 6.6,
+  combustNoise: 0.12,
+  pulseEdge: 3.0,
+  pulseEdgeMs: 0.9,
+
+  exhaustDelayMs: 12.5,
+  exhaustFeedback: 0.28,
+  exhaustDamping: 0.82,
+  resonances: [
+    { freq: 78, q: 1.45, gain: 0.65 },
+    { freq: 170, q: 1.5, gain: 1.0 },
+    { freq: 380, q: 1.45, gain: 1.0 },
+    { freq: 700, q: 1.15, gain: 0.45 },
+  ],
+  exhaustCutoffMin: 620,
+  exhaustCutoffMax: 1400,
+  saturation: 0.9,
+
+  intakeLevel: 0.6,
+  intakeFreqMin: 210,
+  intakeFreqMax: 520,
+  intakeQ: 1.2,
+
+  valveTick: 0.18,
+  valveFreq: 1400,
+  beltWhir: 0.03,
+  mechHiss: 0.02,
+
+  overrunRumble: 0.7,
+  popRate: 0.03,
+  popIntensity: 0.14,
+
+  firstGearWhine: 0.16,
+  diffWhine: 0.04,
+  straightCutWhine: 0.0,
+
+  shiftClunkGain: 0.42,
+  shiftClunkPitch: 0.8,
+
+  outputGain: 0.53,
+};
+
 export const ENGINE_PROFILES: Record<string, EngineProfile> = {
   'bozkir-66': bozkir66,
   'atmaca-slx': atmacaSlx,
@@ -436,6 +492,7 @@ export const ENGINE_PROFILES: Record<string, EngineProfile> = {
   'haciaga-131': haciaga131,
   'bavyera-16v': bavyera16v,
   'napoli-sprint': napoliSprint,
+  'yukcu-67': yukcu67,
 };
 
 export function getEngineProfile(id: string): EngineProfile {
