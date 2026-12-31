@@ -120,8 +120,19 @@
         <button id="o-sound" class="option" type="button"><span>Ses</span><span class="value"></span></button>
         <button id="o-gearbox" class="option" type="button"><span>Vites</span><span class="value"></span></button>
         <button id="o-camera" class="option" type="button"><span>Kamera</span><span class="value"></span></button>
+        <button id="m-log" type="button">Kayıtlar</button>
         <button class="back" type="button">Geri</button>
         <p class="hint"><kbd>←</kbd> <kbd>→</kbd> değiştir <kbd>Esc</kbd> geri</p>
+      </section>
+
+      <section data-screen="log" class="panel wide" aria-labelledby="log-title" hidden>
+        <h1 id="log-title">Kayıtlar</h1>
+        <p>Oyun takılırsa bunu kopyalayıp gönder. Yalnız bu cihazda durur.</p>
+        <pre id="log-text" tabindex="0"></pre>
+        <div class="pair">
+          <button id="log-copy" class="primary" type="button">Kopyala</button>
+          <button class="back" type="button">Geri</button>
+        </div>
       </section>
 
       <section data-screen="controls" class="panel" aria-labelledby="controls-title" hidden>
@@ -179,8 +190,24 @@
         <b>Anadolu Test Pisti</b>
         <p id="loading-text" role="status">Yükleniyor, lütfen bekleyiniz</p>
         <div id="loading-bar" role="progressbar" aria-label="Yükleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <button id="loading-retry" type="button" onclick="location.reload()" hidden>Yeniden dene</button>
+        <button id="loading-copy" type="button" hidden>Kaydı kopyala</button>
       </div>
     </div>
+    <div id="notice" role="status" hidden></div>
+    <script>
+      // Oyunun kendi dosyası inmezse ya da bu tarayıcıda açılamazsa yükleme ekranı sonsuza kadar dönmesin.
+      // main.ts çalışınca (data-started) hataları kendisi yönetir.
+      addEventListener('error', function (e) {
+        var page = document.documentElement, loading = document.getElementById('loading');
+        if (page.hasAttribute('data-started') || !(e.message || (e.target && e.target.tagName === 'SCRIPT'))) return;
+        loading.classList.add('failed');
+        document.getElementById('loading-text').textContent = e.message
+          ? 'Oyun bu tarayıcıda açılamadı. Tarayıcını güncelleyip yeniden dene.'
+          : 'Oyunun dosyaları inmedi. İnternetini kontrol edip yeniden dene.';
+        document.getElementById('loading-retry').hidden = false;
+      }, true);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

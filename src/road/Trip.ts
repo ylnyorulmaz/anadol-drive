@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
+import { log } from '../log';
 import type { TrackState } from '../race/AiDriver';
 import type { Session } from '../race/Race';
 import { WrongWay } from '../race/wrongWay';
@@ -137,6 +138,7 @@ export class Trip implements Session {
         this.state = 'finished';
         this.finishedAt = this.time;
         p.drivetrain.mode = 'auto';
+        log.info('yol', 'Vardı', { saniye: +this.time.toFixed(1), sollama: this.passed, çarpma: this.hits });
       }
     }
 
@@ -147,6 +149,7 @@ export class Trip implements Session {
       if (!t.hit && Math.abs(t.gap) < 8 && this.touching(t.car)) {
         t.hit = true;
         if (this.state === 'running') this.hits++;
+        log.info('yol', `Çarpma: ${dir > 0 ? 'önündeki araba' : 'karşıdan gelen'}`, { kmh: Math.round(p.speed * 3.6), kalan: Math.round(this.left) });
       }
       if (dir > 0 && !t.passed && t.gap < -5 && this.state === 'running') {
         t.passed = true;
@@ -157,7 +160,10 @@ export class Trip implements Session {
       const lost = c.upright < 0.4 || t.at.dist > 7;
       const waits = Math.abs(c.speed) < 0.5; // yolu kapalı da olabilir, kaza da
       t.stuck = lost || waits ? t.stuck + PHYSICS_DT : 0;
-      if (lost && t.stuck > 1) t.wrecked = true;
+      if (lost && t.stuck > 1 && !t.wrecked) {
+        t.wrecked = true;
+        log.debug('yol', 'Trafikteki araba yoldan çıktı', { uzaklık: Math.round(t.gap) });
+      }
       const behind = t.gap < -(dir > 0 ? BEHIND.same : BEHIND.oncoming);
       if (behind || t.gap > TOO_FAR || t.car.y < -40 || t.stuck > (Math.abs(t.gap) > 60 ? 3 : 12)) this.recycle(t, i);
     });

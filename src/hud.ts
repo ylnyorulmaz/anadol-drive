@@ -1,3 +1,4 @@
+import { copyLog } from './log';
 import type { Race } from './race/Race';
 import type { Trip } from './road/Trip';
 import type { Mode } from './settings';
@@ -77,7 +78,7 @@ export class Hud {
     const el = $('#loading');
     showProgress(1);
     el.classList.add('done');
-    setTimeout(() => { el.hidden = true; }, 700);
+    setTimeout(() => { if (!el.classList.contains('failed')) el.hidden = true; }, 700);
   }
 
   /** Göstergeler yalnızca sürüş varken görünür */
@@ -166,10 +167,39 @@ export function showProgress(part: number) {
   (bar.firstElementChild as HTMLElement).style.transform = `translateX(${(part - 1) * 100}%)`;
 }
 
+/** İndirme durdu: yazı değişir, yeniden deneme düğmesi çıkar. İnmeye başlayınca eski hâline döner */
+export function showSlow(on: boolean) {
+  if ($('#loading').classList.contains('failed')) return;
+  text($('#loading-text'), on ? 'İnternet yavaş, araba modelleri hâlâ iniyor' : 'Yükleniyor, lütfen bekleyiniz');
+  $('#loading-retry').hidden = !on;
+}
+
+/** Oyun sürdürülemiyor: ne olduğunu söyler, yeniden denetir, kaydı kopyalatır */
 export function showError(message: string) {
   const el = $('#loading');
   el.hidden = false;
   el.classList.remove('done');
   el.classList.add('failed');
+  $('#screens').inert = $('#hud').inert = true; // arkadaki menü klavyeyle gezilmesin
   $('#loading-text').textContent = message;
+  $('#loading-retry').hidden = $('#loading-copy').hidden = false;
+  $('#loading-copy').onclick = (e) => void copyFrom(e.currentTarget as HTMLElement);
+  $('#loading-retry').focus();
+}
+
+/** Günlüğü kopyalar, sonucu düğmenin üstüne yazar */
+export async function copyFrom(button: HTMLElement) {
+  const before = button.textContent;
+  button.textContent = (await copyLog()) ? 'Kopyalandı' : 'Kopyalanamadı';
+  setTimeout(() => { button.textContent = before; }, 2000);
+}
+
+let noticeTimer = 0;
+/** Sürüşü kesmeyen kısa haber. `seconds` Infinity ise sonraki habere kadar durur; boş yazı kapatır */
+export function showNotice(message: string, seconds = 7) {
+  const el = $('#notice');
+  clearTimeout(noticeTimer);
+  el.textContent = message;
+  el.hidden = !message;
+  if (message && Number.isFinite(seconds)) noticeTimer = window.setTimeout(() => { el.hidden = true; }, seconds * 1000);
 }

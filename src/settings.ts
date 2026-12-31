@@ -1,5 +1,6 @@
 import { DIFFICULTIES, type Difficulty } from './race/Race';
 import { ROUTES, type Route } from './road/Trip';
+import { readJson, writeText } from './storage';
 import { NUMBERS, type Sticker, STRIPES } from './vehicle/stickers';
 
 /** race: 5 rakiple yarış, road: karşıdan trafikli yol, free: boş pist */
@@ -37,11 +38,7 @@ const DEFAULTS: Settings = { car: 0, mode: 'race', laps: 2, difficulty: 'normal'
 
 export function loadSettings(carCount: number, cameraCount: number): Settings {
   const s: Settings & { rivals?: boolean } = { ...DEFAULTS }; // `rivals`: yol modundan önceki kayıtlarda yarış mı, serbest mi
-  try {
-    Object.assign(s, JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}'));
-  } catch {
-    // gizli mod ya da bozuk kayıt: varsayılanlar
-  }
+  Object.assign(s, readJson(STORAGE_KEY));
   const index = (v: unknown, count: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < count ? (v as number) : 0);
   return {
     car: index(s.car, carCount),
@@ -57,29 +54,17 @@ export function loadSettings(carCount: number, cameraCount: number): Settings {
 }
 
 export function saveSettings(s: Settings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-  } catch {
-    // yoksay
-  }
+  writeText(STORAGE_KEY, JSON.stringify(s));
 }
 
 /** Araba kimliği -> yarışta yapılmış en iyi tur (s) */
 export type Records = Record<string, number>;
 
 export function loadRecords(): Records {
-  try {
-    const saved = JSON.parse(localStorage.getItem(RECORDS_KEY) ?? '{}') as Records;
-    return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => Number.isFinite(t) && t > 0));
-  } catch {
-    return {};
-  }
+  const saved = readJson(RECORDS_KEY) as Records | null;
+  return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => Number.isFinite(t) && t > 0));
 }
 
 export function saveRecords(records: Records) {
-  try {
-    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
-  } catch {
-    // yoksay
-  }
+  writeText(RECORDS_KEY, JSON.stringify(records));
 }
