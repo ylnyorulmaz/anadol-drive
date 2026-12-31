@@ -432,8 +432,8 @@ const bavyera16v: CarConfig = {
  * Hafif, dengeli, yatarak ama uysal dönen coupé; çift karbüratörlü motoru devir sever. Gerçek veriler (model Giulia Sprint GT, 1965):
  * 1570 cc çift eksantrik, 106 PS @ 6000, 139 Nm @ 3000, 950 kg, 180 km/h (müzede; Quattroruote ölçümü 181,9), 0-96 km/h 11,2 sn;
  * 5 ileri 3.30 / 1.99 / 1.35 / 1 / 0.79, geri 3.01, ayna-mahruti 4.555; dingil 2350 mm; dört teker disk, 155-15 lastik
- * (museoalfaromeo.com, FIA formu 5126, aroc-uk.com). Modelin tekeri gerçeğinden büyük (32 cm; 155-15 yuvarlanırken ~30,8); toplam
- * oran tutsun diye ayna-mahruti 4.75 yazıldı. Tahmin: ağırlık dağılımı, tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri.
+ * (museoalfaromeo.com, FIA formu 5126, aroc-uk.com). Modelin tekeri gerçeğinden büyük (32 cm); toplam oran tutsun diye
+ * ayna-mahruti 4.9 yazıldı. Tahmin: ağırlık dağılımı, tork eğrisinin biçimi, lastik, yay, zangırdama ve takla eşikleri.
  * Hava direnci son hıza göre ayarlandı.
  */
 const napoliSprint: CarConfig = {
@@ -471,7 +471,7 @@ const napoliSprint: CarConfig = {
     torque: [[800, 84], [1500, 112], [2200, 131], [3000, 139], [4000, 138], [5000, 133], [6000, 124], [6500, 111], [7000, 90]],
     idle: 850, launch: 2700, limit: 6600, friction: 28,
   },
-  gearbox: { ratios: [3.3, 1.99, 1.35, 1, 0.79], reverse: 3.01, final: 4.75, efficiency: 0.9, shiftTime: 0.32, maxReverseSpeed: 9 },
+  gearbox: { ratios: [3.3, 1.99, 1.35, 1, 0.79], reverse: 3.01, final: 4.9, efficiency: 0.9, shiftTime: 0.32, maxReverseSpeed: 9 },
   brakes: { force: 8700, biasFront: 0.62, handbrake: 5600 },
   resistance: { drag: 0.44, rolling: 145, grass: 950 },
   steering: { maxAngle: 0.6, turnRate: 4.3, returnRate: 6.4, parkingRate: 0.35, counterSteer: 0.8, maxDriftAngle: 0.5, wheelRatio: 7 },
