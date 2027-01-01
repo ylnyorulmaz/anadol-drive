@@ -4,6 +4,13 @@ import type { CarConfig } from './carsConfig';
 import type { LookInput } from './input';
 
 export const CAMERA_NAMES = ['Takip', 'Kaput', 'Kokpit'] as const;
+const HOOD = 1, COCKPIT = 2;
+
+type Mounts = CarConfig['cameras'];
+/** Bu arabada gezilebilen kamera sayısı: kokpiti olmayanda Kokpit atlanır */
+export const cameraCount = (mounts: Mounts) => (mounts.cockpit ? CAMERA_NAMES.length : COCKPIT);
+/** Seçili kameranın bu arabadaki karşılığı: kokpiti olmayanda Kaput. Seçim değişmez, öbür arabada yine Kokpit olur */
+export const cameraFor = (index: number, mounts: Mounts) => (index === COCKPIT && !mounts.cockpit ? HOOD : index);
 
 /**
  * Kamera bakış, fare yörünge, vitrin modu ve engel koruma sabitleri.
@@ -77,7 +84,8 @@ function shortestDelta(from: number, to: number): number {
 }
 
 export class CameraRig {
-  mode = 0;
+  /** Oyuncunun seçtiği; arabada yoksa `mode` ondan ayrılır */
+  private wanted = 0;
   showcase = false;
   /** Zangırdama şiddeti (asfaltta 0..1, toprakta 1.7'ye kadar): görüntü titrer */
   shake = 0;
@@ -135,12 +143,16 @@ export class CameraRig {
     this.mouseDist = mounts.chase.distance;
   }
 
+  get mode() {
+    return cameraFor(this.wanted, this.mounts);
+  }
+
   get name() {
     return CAMERA_NAMES[this.mode];
   }
 
   setMode(index: number) {
-    this.mode = index;
+    this.wanted = index;
     if (this.showcase) return; // vitrin ya da menü tanıtımı bölünmesin
     this.resetLook();
     this.snap = true;
@@ -387,7 +399,7 @@ export class CameraRig {
 
   private updateInside(dt: number, pos: Vector3, rot: Quaternion, look: LookInput): number {
     const cam = this.camera;
-    const m = this.mode === 1 ? this.mounts.hood : this.mounts.cockpit;
+    const m = (this.mode === COCKPIT && this.mounts.cockpit) || this.mounts.hood;
 
     // Z: 75° sol (+Y), X: 75° sağ (-Y), V: 150° arka (sağ omuzdan arka cama; Z+V sol omuzdan)
     let keyYaw: number | null = null;
