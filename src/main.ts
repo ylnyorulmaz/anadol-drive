@@ -10,7 +10,7 @@ import { Input, type LookInput } from './input';
 import { loadCars } from './loadCars';
 import { log, startLog } from './log';
 import { Menu } from './menu';
-import { Race, RACE } from './race/Race';
+import { drawForm, Race, RACE } from './race/Race';
 import { TRAFFIC, Trip } from './road/Trip';
 import { PlayerError, safe } from './safe';
 import { loadRecords, loadSettings, PLAIN, saveRecords, saveSettings } from './settings';
@@ -36,6 +36,10 @@ const GPU_WAIT = 8000;
 const PACE_EVERY = 30;
 const LEFT = 'Bir hata oldu, sürüş yarıda kaldı. Menüden yeniden başlayabilirsin.';
 const STOPPED = 'Oyun bir hata yüzünden durdu. Yeniden dene; rekorların ve ayarların silinmez.';
+const CUT = {
+  warn: 'Yolu kestin, bu tur böyle sayılmaz. Yola dön (R) seni ayrıldığın yere koyar.',
+  voided: 'Yolu kestiğin için bu tur sayılmadı.',
+};
 const GPU_GONE = 'Ekran kartı bağlantısı koptu ve geri gelmedi. Yeniden dene; rekorların ve ayarların silinmez.';
 
 function openRenderer(canvas: HTMLCanvasElement) {
@@ -135,6 +139,8 @@ async function start() {
   let trafficModels: CarModel[] | null = null;
   let rivals: Car[] = [];
   let race: Race | null = null;
+  let favourite: number | undefined; // son yarışın en usta rakibi
+  const told = { cut: false, voided: 0 }; // kestirme için oyuncuya ne söylendi
   let trip: Trip | null = null;
   const signals = new TurnSignals((on) => audio.relay(on));
 
@@ -165,11 +171,15 @@ async function start() {
       rivalModels.set(car.model, copies);
     }
     putOnRoad(copies);
-    race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps, settings.difficulty);
+    const form = drawForm(favourite);
+    favourite = form[0];
+    race = new Race(world.track, world.startLine, world.ramps, car, rivals, settings.laps, settings.difficulty, form);
     previousRecord = records[car.model.cfg.id];
+    told.cut = false;
+    told.voided = 0;
     rig.jump();
     refreshView();
-    log.info('yarış', 'Yeni yarış', { araba: car.model.cfg.name, tur: settings.laps, zorluk: settings.difficulty, vites: car.physics.drivetrain.mode });
+    log.info('yarış', 'Yeni yarış', { araba: car.model.cfg.name, tur: settings.laps, zorluk: settings.difficulty, vites: car.physics.drivetrain.mode, favori: RACE.rivals[favourite].name });
   };
 
   const newTrip = () => {
@@ -229,7 +239,7 @@ async function start() {
     if (trip) trip.rescue();
     else {
       const t = car.physics.body.translation();
-      const s = world.track.at(world.track.nearest(t.x, t.z).index);
+      const s = race ? race.returnPlayer() : world.track.at(world.track.nearest(t.x, t.z).index);
       car.teleport(s.p, s.t);
     }
     rig.jump();
@@ -443,6 +453,13 @@ async function start() {
 
   const updateRadio = safe('radyo', (dt: number) => radio.update(dt, car.physics.shake, car.physics.upright), () => radio.pick(null));
 
+  const tellCut = ({ cut, voided }: Race) => {
+    if (voided !== told.voided) showNotice(CUT.voided);
+    else if (cut !== told.cut) showNotice(cut ? CUT.warn : '');
+    told.cut = cut;
+    told.voided = voided;
+  };
+
   const flipped = document.querySelector('#flipped') as HTMLElement;
   let flippedFor = 0;
   let last = performance.now(), accumulator = 0;
@@ -498,6 +515,7 @@ async function start() {
         saveRecords(records);
       }
     }
+    if (race) tellCut(race);
     hud.updateRace(race, records[car.model.cfg.id]);
     hud.updateTrip(trip);
     // Devrilip duran oyuncuya yola dönüşü hatırlat

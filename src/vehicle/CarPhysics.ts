@@ -30,6 +30,13 @@ const bump = (x: number, z: number) => (Math.sin(x * 0.9 + z * 0.5) + Math.sin(z
 const BODY_FRICTION = 0.25, ROLL_FRICTION = 0.9;
 /** İki pedal da boşken lastiğin sessizce taşıdığı ek kayma (m/s): gazı kesince viraj izi ve dumanı fren gibi görünmesin */
 const COAST_SLACK = 2.5;
+/**
+ * Çimde tam gaz. Klavyede yarım gaz yok; fazla güç patinaja gidip tutunmayı da yiyince araba yokuşta çakılı kalıyordu.
+ * `loss`: patinajın tutunmadan yediği en büyük pay (karesi); asfaltta 0.8. `bite`: çekiş, kalan tutunmanın en çok bu
+ * katı olur, fazlası yalnız görünürde patinajdır. Rapier boyuna kuvveti yarım sayar, 2'de tekerlek bırakır.
+ * Yüksek hızda motor bu sınıra ulaşmaz, yani çimdeki son hız değişmez.
+ */
+const GRASS = { loss: 0.5, bite: 1.8 };
 const spot = new Vector3();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -284,10 +291,11 @@ export class CarPhysics {
 
       // Sürtünme dairesi: çekişe harcanan tutunma yanal tutunmadan eksilir.
       // Gaz arkadan itişte kıçı, önden çekişte burnu dışarı kaydırır.
-      const engine = !driven || locked ? 0 : drive / 2;
+      let engine = !driven || locked ? 0 : drive / 2;
       const load = Math.max(500, vehicle.wheelSuspensionForce(i) ?? 0);
       const demand = Math.abs(engine) / (grip * load);
-      if (engine !== 0) grip *= Math.sqrt(1 - Math.min(0.8, (demand * T.powerSlide) ** 2));
+      if (engine !== 0) grip *= Math.sqrt(1 - Math.min(onGrass ? GRASS.loss : 0.8, (demand * T.powerSlide) ** 2));
+      if (onGrass) engine = clamp(engine, -GRASS.bite * grip * load, GRASS.bite * grip * load);
       vehicle.setWheelFrictionSlip(i, grip);
 
       const pedalForce = (brake * (front ? B.biasFront : 1 - B.biasFront)) / 2;
