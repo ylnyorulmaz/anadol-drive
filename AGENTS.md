@@ -46,6 +46,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 - Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
 - Yol modu sakin bir sürüştür: süre baskısı ve ceza yok. Karşıdan gelen affeder, selektör yapar, `SCARE` saniye kala frenle kenara çekilir; yine de üstüne sürersen çarpar.
 - Sinyal kendiliğinden yanar, tuşu yoktur ve yarışta kapalıdır.
+- Camlar dışarıdan siyah filmlidir, çünkü içeride şoför yok ve kabinlerin çoğu basit (`CarModel.setInsideView`). Kokpit kamerasında saydamlaşır. Yükçü 67 ve Bozkır 71'de Kokpit kamerası yoktur (`cameras.cockpit: null`); seçimi Kokpit olan oyuncu onlarda Kaput'u görür, öbür arabada yine Kokpit'i.
 - Radyo yarışta kapalı başlar; yolda ve serbestte son seçilen tür açılır. Zangırdayınca kesilip cızırdaması ve taklada başka türe kayması bilerek.
 - İneklerin çarpışması yoktur, kenara sıçrarlar: yarışın fiziği değişmesin diye.
 
@@ -159,12 +160,12 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
    - Tekerlek: `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR` (`tire`, `teker`, `lastik` de olur). Bulunamazsa mesh'ten ayırmayı dener, o da olmazsa geçici tekerlek takar.
    - Direksiyon: `Steering_Rim`, `Steering_Hub`, `Steering_Spoke...`
    - Stop lambası: adında `tail_lens` geçen mesh.
-   - Cam: adında `glass` geçen malzeme (`mirror` hariç).
+   - Cam: pencere camının malzemesini `glassMaterials`'a yaz ki siyah filmlensin. Far camı aynı parçadaysa `lampGlassBelow` ver, yoksa farlar da siyah olur. Adında `glass` geçen öbür malzemeler (`mirror` hariç) saydam kalır.
 4. `src/carsConfig.ts`: `CarConfig` ekle ve listenin **sonuna** koy. `model.forward` burnun baktığı eksendir. Ölçü tutmuyorsa `model.length` ver. Hangi sayı gerçek veri, hangisi tahmin, yorumda yaz.
 5. Boya: `paint.materials` ve `paint.factory` şart. Boya dokuya gömülüyse `paint.baked`, dokudaki kırmızı yalnız maskeyse `paint.keyed`. Sticker yerleri `stickers`, far ve sinyal yerleri `lamps` içinde (sol yan, araç ekseni).
 6. `src/audio/engineProfiles.ts`: aynı `id` ile profil yaz ve `ENGINE_PROFILES` içine ekle. Unutursan hata çıkmaz, araba sessizce Atmaca SLX sesiyle çalışır.
 7. `index.html` içindeki "1 - 8" yazısını ve README'deki tabloları, tuşları ve atıfları güncelle.
-8. Denetle: tekerlekler yere basıyor mu, rakip kopyaları boyanıyor mu, kokpit kamerası nerede, dört köşeden bakınca gerçek marka kalmış mı.
+8. Denetle: tekerlekler yere basıyor mu, rakip kopyaları boyanıyor mu, kokpit kamerası nerede (içi kötüyse `cockpit: null`), dışarıdan içi görünüyor mu, dört köşeden bakınca gerçek marka kalmış mı.
 
 ### Sürüşü ayarlamak
 

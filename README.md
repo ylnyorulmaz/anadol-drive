@@ -19,7 +19,8 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
 - **Çevre.** Lastik dumanı, toz ve lastik izi (gazı kesmek tek başına iz bırakmaz, fren ve kayma bırakır); çiçekler, böcekler ve arabadan kaçan inekler.
 - **Canlı radyo.** Tek düğme: her basışta caz, türkü, rock, klasik, kapalı. Araba zangırdayınca cızırdar, takla atınca başka türe kayar. Yarış radyo kapalı başlar. İnternet kullanır.
-- **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu.
+- **Üç kamera.** Takip, Kaput, Kokpit. Bir de vitrin modu. Yükçü 67 ile Bozkır 71'in içi gösterilecek gibi değil, onlarda Kokpit yok.
+- **Siyah film.** Arabaların camı dışarıdan siyahtır, boş koltuklar görünmez; kokpitten bakınca saydamdır.
 - **Kayıtlar.** Oyun takılırsa Ayarlar > Kayıtlar neyin olduğunu gösterir ve kopyalar. Kayıt yalnız o tarayıcıda durur, hiçbir yere gönderilmez.
 
 | # | Araba | Menüdeki güç ve ağırlık | Çekiş | Vites | Düz yolda son hız | Zangırdama başlar |
@@ -42,7 +43,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
 | R | Arabayı yola düzgün koy (geri sayımda çalışmaz) |
-| C | Kamera: Takip, Kaput, Kokpit |
+| C | Kamera: Takip, Kaput, Kokpit (iki kamyonette Kokpit atlanır) |
 | Z / X / V | Basılı tut: arabaya soldan, sağdan, önden bak (kaput ve kokpitte sola, sağa, arkaya) |
 | Fare | Sürükleyince etrafa bak, tekerlekle yakınlaş |
 | F | Vitrin: kamera arabanın çevresinde döner |

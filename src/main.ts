@@ -3,7 +3,7 @@ import { ACESFilmicToneMapping, Matrix4, PCFShadowMap, PerspectiveCamera, Quater
 import './style.css';
 import { AudioEngine } from './audio/AudioEngine';
 import { Radio } from './audio/Radio';
-import { CAMERA_NAMES, CameraRig } from './cameras';
+import { CAMERA_NAMES, cameraCount, CameraRig } from './cameras';
 import { carsConfig } from './carsConfig';
 import { Hud, showError, showNotice } from './hud';
 import { Input, type LookInput } from './input';
@@ -127,7 +127,7 @@ async function start() {
   const chosen = () => models[settings.car] ?? usable[0];
   let car = new Car(physics, chosen(), world.offroad, world.kerbs);
   const rig = new CameraRig(camera, car.model.cfg.cameras, physics);
-  rig.mode = settings.camera;
+  rig.setMode(settings.camera);
 
   // --- Yoldaki öteki arabalar. Yarışta oyuncunun arabasının boyalı kopyaları, yol modunda karışık trafik.
   // Modeller bir kez üretilip saklanır.
@@ -362,7 +362,7 @@ async function start() {
   const tryReset = () => { if (race?.state !== 'countdown') reset(); };
   const input = new Input({
     reset: tryReset,
-    camera: () => setCamera((rig.mode + 1) % CAMERA_NAMES.length),
+    camera: () => setCamera((rig.mode + 1) % cameraCount(car.model.cfg.cameras)),
     car: switchCar,
     shift: (dir) => {
       const { drivetrain, speed } = car.physics;

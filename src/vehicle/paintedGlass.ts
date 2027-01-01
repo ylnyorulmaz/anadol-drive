@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, type Texture } from 'three';
+import { CanvasTexture, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, SRGBColorSpace, type Texture } from 'three';
 import type { CarConfig } from '../carsConfig';
 
 /**
@@ -31,7 +31,7 @@ export function openPaintedGlass(root: Object3D, cfg: NonNullable<CarConfig['mod
     }
   };
 
-  const glass = new MeshStandardMaterial({ name: 'Glass_Cutout', transparent: true, depthWrite: false, roughness: 0.05, side: body.side });
+  const glass = new MeshPhysicalMaterial({ name: 'Glass_Cutout', transparent: true, depthWrite: false, roughness: 0.05, specularIntensity: 0.55, side: body.side });
   glass.map = mask((g) => { g.fillStyle = '#101416'; fill(g); });
   glass.alphaTest = 0.02;
   body.map = mask((g) => {

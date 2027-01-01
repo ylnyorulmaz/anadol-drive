@@ -87,7 +87,7 @@ export class CarModel {
     }
     this.root.updateMatrixWorld(true);
 
-    if (cfg.model.glassMaterials) this.tintedGlass = smokeGlass(body, cfg.model.glassMaterials);
+    if (cfg.model.glassMaterials) this.tintedGlass = smokeGlass(body, cfg.model.glassMaterials, cfg.model.lampGlassBelow);
     if (cfg.model.paintedGlass) this.tintedGlass = openPaintedGlass(body, cfg.model.paintedGlass);
     this.prepareMaterials(model);
     this.wheels.forEach((w) => this.rigs.push(this.rigWheel(w)));
@@ -226,9 +226,11 @@ export class CarModel {
     if (this.brakeLamp) this.brakeLamp.emissive.set(0xff1408);
   }
 
-  /** Boyalı camlar dışarıdan filmli, kokpitten neredeyse saydam görünür. */
+  /** Camlar dışarıdan siyah filmlidir, içi ve boş koltuk görünmez; kokpitten neredeyse saydamdır. */
   setInsideView(inside: boolean) {
-    if (this.tintedGlass) this.tintedGlass.opacity = inside ? 0.12 : 0.72;
+    if (!this.tintedGlass) return;
+    this.tintedGlass.opacity = inside ? 0.12 : 1;
+    this.tintedGlass.depthWrite = !inside; // öndeki cam arkadakini örtsün
   }
 
   /** Fiziksiz duruş (menü tanıtımı): tekerlekler modeldeki yerinde, direksiyon hafif kırık */
@@ -264,19 +266,42 @@ export class CarModel {
   }
 }
 
-/** Cam malzemelerini koyu füme, yarı yansıtıcı tek bir malzemeyle değiştirir. */
-function smokeGlass(root: Object3D, names: RegExp): MeshPhysicalMaterial {
+/** Cam malzemelerini siyah, parlak tek bir malzemeyle değiştirir. Saydamlığını `setInsideView` ayarlar. */
+function smokeGlass(root: Object3D, names: RegExp, lampBelow?: number): MeshPhysicalMaterial {
   const glass = new MeshPhysicalMaterial({
-    name: 'Glass_Smoked', color: 0x0a0c0e, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03,
+    name: 'Glass_Smoked', color: 0x0a0c0e, roughness: 0.06, metalness: 0,
+    specularIntensity: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.03, // yandan bakınca gök yansıması siyahı beyaza çevirmesin
     transparent: true, depthWrite: false, side: DoubleSide,
   });
-  root.traverse((o) => {
-    if (o instanceof Mesh && names.test((o.material as Material).name)) {
-      o.material = glass;
-      o.renderOrder = 1;
-    }
-  });
+  const panes: Mesh[] = [];
+  root.traverse((o) => { if (o instanceof Mesh && names.test((o.material as Material).name)) panes.push(o); });
+  for (const pane of panes) {
+    if (lampBelow !== undefined) pane.parent!.add(takeLampGlass(pane, lampBelow));
+    pane.material = glass;
+    pane.renderOrder = 1;
+  }
   return glass;
+}
+
+/** Cam mesh'inin `top` yüksekliğinin (m) altındaki üçgenlerini, kendi malzemesiyle ayrı bir mesh'e taşır: far camı siyah olmasın */
+function takeLampGlass(pane: Mesh, top: number): Mesh {
+  const { attributes, index } = pane.geometry as BufferGeometry, v = new Vector3();
+  const windows: number[] = [], lamps: number[] = [];
+  const height = (i: number) => v.fromBufferAttribute(attributes.position, i).applyMatrix4(pane.matrixWorld).y;
+  for (let t = 0; t < index!.count; t += 3) {
+    const tri = [index!.getX(t), index!.getX(t + 1), index!.getX(t + 2)];
+    (tri.reduce((sum, i) => sum + height(i), 0) / 3 < top ? lamps : windows).push(...tri);
+  }
+  const part = (indices: number[]) => {
+    const g = new BufferGeometry();
+    for (const [name, attr] of Object.entries(attributes)) g.setAttribute(name, attr);
+    return g.setIndex(indices);
+  };
+  const lamp = pane.clone();
+  lamp.name = `${pane.name}_Lamps`;
+  lamp.geometry = part(lamps);
+  pane.geometry = part(windows);
+  return lamp;
 }
 
 /** Box3 ile ölçer, istenen uzunluğa ölçekler, tabanı yerden `clearance` kadar yukarıya ve gövdeyi orta eksene oturtur. */

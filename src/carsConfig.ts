@@ -25,8 +25,10 @@ export interface CarConfig {
     groundClearance?: number;
     /** Tek parça modelde direksiyon simidini içine alan kutu (m) ve simidin yatıklığı (rad) */
     steeringBox?: { min: Vec3; max: Vec3; tilt: number };
-    /** Füme cama çevrilecek ve parlatılacak malzeme adları */
+    /** Siyah filmli cama çevrilecek (far ve ayna camı değil) ve parlatılacak malzeme adları */
     glassMaterials?: RegExp;
+    /** Camlar farlarla aynı parçadaysa: bu yüksekliğin (m) altı far camıdır, filmlenmez */
+    lampGlassBelow?: number;
     glossyMaterials?: RegExp;
     /** Tekerleksiz modele prosedürel Cup tekerlekleri. Z değerleri gövdenin ortasına göre (m) */
     cupWheels?: { frontZ: number; rearZ: number; halfTrack: number; radius: number; width: number; rimInches: number; spokes: number };
@@ -137,7 +139,8 @@ export interface CarConfig {
   cameras: {
     chase: { distance: number; height: number };
     hood: { eye: Vec3; look: Vec3; fov: number };
-    cockpit: { eye: Vec3; look: Vec3; fov: number };
+    /** null: içi gösterilecek gibi değil, bu arabada Kokpit kamerası yok */
+    cockpit: { eye: Vec3; look: Vec3; fov: number } | null;
   };
 }
 
@@ -154,6 +157,7 @@ const bozkir66: CarConfig = {
   drivetrain: 'RWD',
   model: {
     forward: '-x',
+    glassMaterials: /^Auto_Glass/,
     paint: { materials: /^paint_body/i, factory: 0xb5191d },
     stickers: { door: { z: -0.13, y: 0.66, r: 0.19 }, roofZ: -0.22, hoodZ: 1.35, sillY: 0.4 },
     lamps: { head: [0.61, 0.66, 2.07], front: [0.6, 0.5, 2.1], rear: [0.6, 0.73, -2.13] },
@@ -392,6 +396,8 @@ const bavyera16v: CarConfig = {
   },
   model: {
     forward: '+z',
+    glassMaterials: /^bv_glass/,
+    lampGlassBelow: 0.72,
     paint: { materials: /^bv_paint/, factory: 0xe9e8e2, keyed: true },
     stickers: { door: { z: 0.2, y: 0.62, r: 0.2 }, roofZ: -0.75, hoodZ: 1.4, sillY: 0.33 },
     lamps: { head: [0.59, 0.62, 1.88], front: [0.585, 0.425, 1.95], rear: [0.71, 0.665, -2.17] },
@@ -448,6 +454,8 @@ const napoliSprint: CarConfig = {
   },
   model: {
     forward: '+z',
+    glassMaterials: /^np_glass/,
+    lampGlassBelow: 0.72,
     paint: { materials: /^np_paint/, factory: 0xa2151a },
     keepShading: true,
     stickers: { door: { z: 0.02, y: 0.66, r: 0.19 }, roofZ: -0.6, hoodZ: 1.1, sillY: 0.4 },
@@ -543,7 +551,7 @@ const yukcu67: CarConfig = {
   cameras: {
     chase: { distance: 6.2, height: 2.5 },
     hood: { eye: [0, 1.37, 0.95], look: [0, 1.15, 12], fov: 66 },
-    cockpit: { eye: [0.381, 1.389, 0.049], look: [0.35, 1.2, 8], fov: 72 },
+    cockpit: null,
   },
 };
 
@@ -609,7 +617,7 @@ const bozkir71: CarConfig = {
   cameras: {
     chase: { distance: 5.6, height: 2.0 },
     hood: { eye: [0, 1.2, 0.95], look: [0, 0.95, 12], fov: 66 },
-    cockpit: { eye: [0.324, 1.303, -0.216], look: [0.3, 1.1, 8], fov: 72 },
+    cockpit: null,
   },
 };
 

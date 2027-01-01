@@ -1,4 +1,4 @@
-import { CAMERA_NAMES } from './cameras';
+import { CAMERA_NAMES, cameraCount, cameraFor } from './cameras';
 import type { CarConfig } from './carsConfig';
 import { clock, copyFrom } from './hud';
 import { log, logText } from './log';
@@ -165,7 +165,7 @@ export class Menu {
       c.setAttribute('aria-checked', String(i === s.car));
       c.tabIndex = i === s.car ? 0 : -1;
     });
-    const { id, blurb, model } = this.carList[s.car];
+    const { id, blurb, model, cameras } = this.carList[s.car];
     const record = this.host.records[id];
     $('#blurb').textContent = record ? `${blurb} Rekorun ${clock(record)}.` : blurb;
     const color = s.colors[id] ?? null, chosen = color === null ? 0 : PAINTS.findIndex(([, c]) => c === color) + 1 || -1;
@@ -190,7 +190,7 @@ export class Menu {
     $('#o-route').hidden = s.mode !== 'road';
     value('o-sound', { on: 'Açık', off: 'Kapalı', broken: 'Açılamadı' }[this.host.sound()]);
     value('o-gearbox', s.gearbox === 'auto' ? 'Otomatik' : 'Manuel');
-    value('o-camera', CAMERA_NAMES[s.camera]);
+    value('o-camera', CAMERA_NAMES[cameraFor(s.camera, cameras)]);
   }
 
   private pickCar(index: number) {
@@ -217,7 +217,10 @@ export class Menu {
     else if (id === 'o-route') s.route = cycle(ROUTE_LIST, s.route, dir);
     else if (id === 'o-sound') host.toggleSound();
     else if (id === 'o-gearbox') host.setGearbox(s.gearbox === 'auto' ? 'manual' : 'auto');
-    else if (id === 'o-camera') host.setCamera((s.camera + dir + CAMERA_NAMES.length) % CAMERA_NAMES.length);
+    else if (id === 'o-camera') {
+      const { cameras } = this.carList[s.car], count = cameraCount(cameras);
+      host.setCamera((cameraFor(s.camera, cameras) + dir + count) % count);
+    }
     this.refresh();
   }
 
