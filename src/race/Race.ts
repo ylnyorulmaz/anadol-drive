@@ -24,7 +24,8 @@ export const RACE = {
 };
 
 /**
- * Yarışın formu: `form[sıra]` = o ustalıktaki rakibin `RACE.rivals` içindeki yeri; ilk eleman yarışın favorisidir.
+ * Yarışın formu: `form[sıra]` = griddeki o yerden, `RACE.skills[sıra]` ustalığıyla yarışacak rakibin `RACE.rivals`
+ * içindeki yeri. İlk eleman en önde başlayan favoridir.
  * `last`: önceki yarışın favorisi, üst üste iki kez çıkmaz.
  */
 export function drawForm(last?: number): number[] {
@@ -104,17 +105,17 @@ export class Race implements Session {
     player: Car, rivals: Car[], readonly laps = RACE.laps, readonly difficulty: Difficulty = 'hard',
     form: number[] = drawForm(),
   ) {
-    const cars = [...rivals, player]; // oyuncu gridin sonunda başlar
+    // Grid ustalık sırasıdır, oyuncu sonda başlar. Usta rakip geriden başlasaydı yavaşların arkasında kalır, yarış kolaylaşırdı
+    const cars = [...form.map((i) => rivals[i]), player];
     this.racers = cars.map((car, i) => {
       const s = lineDistance - 6 - i * 6.5, offset = i % 2 ? -2.1 : 2.1;
       const sample = track.atDistance(s);
       car.teleport(track.point(sample, offset, 0, new Vector3()), sample.t);
-      const rival = RACE.rivals[i];
       const isPlayer = car === player;
       return {
-        name: isPlayer ? 'Sen' : rival.name,
+        name: isPlayer ? 'Sen' : RACE.rivals[form[i]].name,
         car,
-        ai: isPlayer ? null : new AiDriver(track, ramps, rivalSkill(RACE.skills[form.indexOf(i)], difficulty), (i % 3) * 0.7 - 0.7, offset),
+        ai: isPlayer ? null : new AiDriver(track, ramps, rivalSkill(RACE.skills[i], difficulty), (i % 3) * 0.7 - 0.7, offset),
         at: { index: track.indexAt(s), offset, dist: Math.abs(offset) },
         progress: s - lineDistance,
         laps: 0,

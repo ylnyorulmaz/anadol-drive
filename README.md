@@ -9,12 +9,12 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 ## Oyunda ne var
 
 - **Sekiz araba.** Rakipler de seçtiğin arabayla yarışır.
-- **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın.
+- **Yarış.** 5 rakip; kolay, normal ya da zor; 1, 2, 3 ya da 5 tur. Gridin sonundan başlarsın. En usta rakip her yarışta değişir. Yolun bir bölümünü çayırdan atlarsan tur sayılmaz; oyun söyler, R seni ayrıldığın yere koyar. Kısa bir çıkış ya da takla turu yakmaz.
 - **Trafikli yol.** Sakin sürüş: sağ şeritte yavaş arabalar, sol şeritte karşıdan gelenler. Boşluk bulunca sollarsın. Karşı şeritte kalırsan gelen önce selektör yapar, sonra fren yapıp kenara çekilir. Varış 1,6, 4 ya da 6,5 km ileride; sonunda süren, solladığın ve çarptığın araba sayısı çıkar. Bu modda rampalar kalkar.
 - **Serbest sürüş.** Boş pist.
 - **Sinyaller.** 40 km/h'in altında direksiyonu kırınca, yolda da sollarken kendiliğinden yanar. Yarışta kapalıdır.
 - **Pist.** Yaklaşık 2,5 km kapalı devre: 10 m genişlik, yanından geçilebilen iki rampa, arka düzlükte üç kasis, viraj dışlarında korkuluk ve yön okları, iki uzun düzlüğün sonunda 150 / 100 / 50 m fren tabelaları.
-- **Rekor.** Her arabanın yarıştaki en iyi turu tarayıcıda saklanır. Çizgiyi geri geri geçmek ya da çimden kestirmek rekora yazılmaz.
+- **Rekor.** Her arabanın yarıştaki en iyi turu tarayıcıda saklanır. Çizgiyi geri geri geçmek ya da çimden kestirmek tur saydırmaz.
 - **Boya ve sticker.** 12 hazır renk, renk seçici, üç şerit biçimi ve on yarış numarası. Seçimler araba başına tarayıcıda saklanır.
 - **Sürüş.** Otomatik ya da manuel vites, el freni, yüksek hızda zangırdama, toprakta sarsıntı, takla.
 - **Çevre.** Lastik dumanı, toz ve lastik izi (gazı kesmek tek başına iz bırakmaz, fren ve kayma bırakır); çiçekler, böcekler ve arabadan kaçan inekler.
@@ -42,7 +42,7 @@ Vite, TypeScript, Three.js ve Rapier ile yazıldı. Sunucusu yok; çevre, dokula
 | Space | El freni |
 | E / Q | Vites büyüt / küçült (basınca manuele geçer; geri vites 1'in altında) |
 | M | Otomatik / manuel şanzıman |
-| R | Arabayı yola düzgün koy (geri sayımda çalışmaz) |
+| R | Arabayı yola düzgün koy; yolu kestiysen ayrıldığın yere (geri sayımda çalışmaz) |
 | C | Kamera: Takip, Kaput, Kokpit (iki kamyonette Kokpit atlanır) |
 | Z / X / V | Basılı tut: arabaya soldan, sağdan, önden bak (kaput ve kokpitte sola, sağa, arkaya) |
 | Fare | Sürükleyince etrafa bak, tekerlekle yakınlaş |
@@ -110,7 +110,7 @@ Bu komut o an klasöründe ne varsa onu derler, commit edilmemiş değişiklikle
 | İstediğin | Dosya |
 | --- | --- |
 | Araba ayarı, yeni araba | `src/carsConfig.ts` |
-| Rakip sayısı, ustalığı, isimleri | `src/race/Race.ts` (`RACE`) |
+| Rakip sayısı, ustalığı, isimleri | `src/race/Race.ts` (`RACE`, favoriyi seçen `drawForm`) |
 | Zorluk seviyeleri | `src/race/Race.ts` (`DIFFICULTIES`) |
 | Yol modunun trafiği ve uzunlukları | `src/road/Trip.ts` (`TRAFFIC`, `SPACING`, `ROUTES`) |
 | Sinyalin ne zaman yandığı | `src/vehicle/turnSignals.ts` |

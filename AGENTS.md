@@ -42,7 +42,7 @@ Bunlar hata değil, bilerek verilmiş kararlar. "Düzeltme".
 - Hidrolik direksiyon hissi yok: dururken ağır, hızlandıkça hafif (`steering.parkingRate`).
 - Sert ve hızlı zikzak takla attırır (`rollover`). Yan yan toprağa ya da bordüre girmek de (`trip`). Tek yöne viraj asfaltta tek başına devirmez.
 - Gazı kesmek fren gibi görünmez ve duyulmaz: motor freni iz, duman ya da ötme çıkarmaz (`CarPhysics.coasting`, `COAST_SLACK`), egzoz patlamaları kısa sürer (`POP_WINDOW`). Fren, el freni ve gerçek savrulma çıkarır.
-- Toprak ve çimen arabayı sarsar, direksiyonu çeker.
+- Toprak ve çimen arabayı sarsar, direksiyonu çeker. Tam gaz orada da arabayı yürütür: klavyede yarım gaz olmadığı için patinaj çekişi yiyip bitirmez (`GRASS`, `CarPhysics.ts`). Çimdeki son hızı `grassGrip` ile `resistance.grass` belirler. Yükçü 67 dik yokuşu yine çıkamaz, orada eksik olan motor gücüdür.
 - Rakiplerin kaza yapması ve bazen geride kalması normaldir. Takılan rakip 3 saniye sonra yola konur.
 - Yol modu sakin bir sürüştür: süre baskısı ve ceza yok. Karşıdan gelen affeder, selektör yapar, `SCARE` saniye kala frenle kenara çekilir; yine de üstüne sürersen çarpar.
 - Sinyal kendiliğinden yanar, tuşu yoktur ve yarışta kapalıdır.
@@ -181,14 +181,14 @@ Arabanın `id`'sini değiştirmek oyuncunun o arabadaki boyasını ve rekorunu s
 
 ### Zorluk ve rakipler
 
-`src/race/Race.ts` içinde iki tablo var. `RACE.rivals` her rakibin tam ustalığını (`skill`) tutar; 0.95 üstü hata yaptırır. `DIFFICULTIES` bunu üç seviyeye uyarlar:
+`src/race/Race.ts` içinde iki tablo var. `RACE.skills` beş ustalığı en iyiden başlayarak tutar; 0.95 üstü hata yaptırır. Hangi rakibe hangisinin düştüğünü her yarışta `drawForm` çeker, favori üst üste aynı çıkmaz. Grid hep ustalık sırasıdır: usta rakibi geriden başlatınca yavaşların arkasında kalıyor ve oyuncunun Normal'deki yeri denemede ortalama 3,7'den 2,6'ya iniyordu. `DIFFICULTIES` bunu üç seviyeye uyarlar:
 
 - `skill`: en iyi rakibin ustalık çarpanı. `spread`: rakiplerin ona uzaklığının çarpanı; büyüdükçe sondakiler yavaşlar.
 - `wait`: oyuncunun önündeki rakibin, fark 150 m'ye açılınca virajda kestiği pay. `chase`: arkadakinin eklediği pay.
 - **Zor, zorluk seçeneği gelmeden önceki oyunun aynısıdır** (`skill` ve `spread` 1, ikisi de 0.06). Onu ölçü olarak sabit tut, kolaylığı öbür ikisinde ayarla.
 - Yalnız ustalığı düşürmek işe yaramaz: öndeki beklemezse yarış ilk turda kopar. Yalnız bekletmek de yaramaz: beşi oyuncunun hemen önünde toplanır, yer hep sonunculuk olur.
 
-Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. En iyi tura girmesi için pistin 8 bölümü (`SECTORS`) sırayla ve yoldan geçilmiş olmalı. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`, `CarLights.ts` içinde `CARS`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez, farları çizilmez. Yarışta 6, yolda 8 araba var.
+Tur ancak ilk geçişte sayılır (`Racer.laps`), çizgiden geri çıkıp yeniden geçmek artırmaz. Oyuncunun turunun sayılması için pistin 8 bölümüne (`SECTORS`, ~300 m) sırayla, en az bir an yoldan (20 m'den yakın) girilmiş olmalı; atlanırsa `cut` açılır ve oyuncuya söylenir, çizgiden öyle geçilirse tur geri alınır (`voided`). R o zaman `kept` yerine, yoldan ayrıldığı noktaya koyar. Sıralama atlanan yolu saymaz (`reached`). Rakibe bu kural uygulanmaz: kazada savrulan da yarışı bitirsin. Rakip **sayısını** değiştirirsen "5 rakip" yazısı (`menu.ts`) ile arabalık yerler (`TyreEffects.ts` içinde `slots`, `Herds.ts` içinde `movers`, `CarLights.ts` içinde `CARS`) de değişmeli; yoksa fazla arabalar iz bırakmaz, inekler onları görmez, farları çizilmez. Yarışta 6, yolda 8 araba var.
 
 ### Yol modunu ayarlamak
 
@@ -236,7 +236,6 @@ Zincir: motor ve efektler, ana kazanç, yankı (`createRoom`, bas girmez), EQ, l
 
 ## Bilinen eksikler
 
-- Çimden kestirme gitmek yarışta ilerleme sayılır; pistin ortasındaki çayırda dönmek bile tur saydırır. Rekora yazılmaz.
 - Tabelaların çarpışması yok, yoldan çıkan araba içinden geçer.
 - Oyun kolu desteği ve ikinci pist yok. Yol modu da aynı kapalı pistte sürer, gerçek bir A'dan B'ye yol değildir.
 - Yol modunda bütün trafik tek motor sesi kullanır (`AudioEngine`, `rivals[0]`).
